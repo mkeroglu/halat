@@ -81,9 +81,7 @@ pub async fn connect(custom: &str) -> Result<Client> {
     let client = AgentClient::connect_uds(&ep.path).await;
     #[cfg(windows)]
     let client = AgentClient::connect_named_pipe(&ep.path).await;
-    client
-        .map(|c| c.dynamic())
-        .map_err(|e| Error::msg(format!("SSH agent'a bağlanılamadı ({}): {e}", ep.path)))
+    client.map(|c| c.dynamic()).map_err(|e| Error::msg(format!("SSH agent'a bağlanılamadı ({}): {e}", ep.path)))
 }
 
 pub fn fingerprint(id: &AgentIdentity) -> String {

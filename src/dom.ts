@@ -126,8 +126,19 @@ export function modal(title: string, cls = "", onClose?: () => void): Modal {
   const close = () => {
     if (!back.isConnected) return;
     back.remove();
+    window.removeEventListener("keydown", onKey, true);
     onClose?.();
     if (!document.querySelector(".backdrop")) previous?.focus();
+  };
+  // Dinleyici window'da: içerik yenilenip odak kaybolsa da Esc ve Tab çalışır.
+  const onKey = (e: KeyboardEvent) => {
+    if (!back.isConnected) {
+      window.removeEventListener("keydown", onKey, true);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (e.key === "Tab") trapFocus(e, box);
   };
   const box = h(
     "div",
@@ -135,16 +146,8 @@ export function modal(title: string, cls = "", onClose?: () => void): Modal {
     h("header", {}, h("h2", {}, title), iconButton("close", "Kapat", close)),
     body,
   );
-  const back = h("div", {
-    class: "backdrop",
-    onmousedown: (e: MouseEvent) => e.target === back && close(),
-    onkeydown: (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopPropagation();
-        close();
-      } else if (e.key === "Tab") trapFocus(e, box);
-    },
-  }, box);
+  const back = h("div", { class: "backdrop", onmousedown: (e: MouseEvent) => e.target === back && close() }, box);
+  window.addEventListener("keydown", onKey, true);
   document.body.append(back);
   return { body, close };
 }
@@ -155,6 +158,11 @@ function trapFocus(e: KeyboardEvent, box: HTMLElement) {
   );
   const first = items[0];
   const last = items[items.length - 1];
+  if (!box.contains(document.activeElement)) {
+    e.preventDefault();
+    first?.focus();
+    return;
+  }
   if (e.shiftKey && document.activeElement === first) {
     e.preventDefault();
     last?.focus();

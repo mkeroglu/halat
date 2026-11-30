@@ -287,10 +287,32 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            vault_status, vault_create, vault_unlock, vault_lock,
-            hosts_list, host_save, host_delete, known_host_forget, settings_get, settings_save,
-            agent_status, bw_status, bw_login, bw_unlock, bw_lock, bw_logout, bw_sync, bw_set_server, bw_search,
-            ssh_open, local_open, session_write, session_resize, session_ack, session_close, prompt_reply,
+            vault_status,
+            vault_create,
+            vault_unlock,
+            vault_lock,
+            hosts_list,
+            host_save,
+            host_delete,
+            known_host_forget,
+            settings_get,
+            settings_save,
+            agent_status,
+            bw_status,
+            bw_login,
+            bw_unlock,
+            bw_lock,
+            bw_logout,
+            bw_sync,
+            bw_set_server,
+            bw_search,
+            ssh_open,
+            local_open,
+            session_write,
+            session_resize,
+            session_ack,
+            session_close,
+            prompt_reply,
         ])
         .run(tauri::generate_context!())
         .expect("Halat başlatılamadı");

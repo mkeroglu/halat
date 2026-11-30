@@ -232,12 +232,21 @@ export class Pane {
         this.setStatus("Kapalı");
         // Ham hata metni uzaktan gelebilir; kontrol karakterlerini terminale yazma.
         const reason = e.reason?.replace(/[\x00-\x1f\x7f-\x9f]/g, " ");
-        // Tam ekran uygulamadan kopulduysa normal ekrana dön, fare ve özel yapıştırma modlarını kapat.
-        this.term.write("\x1b[?1049l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m");
-        this.term.write(
-          (reason ? `\r\n\x1b[31m${reason}\x1b[0m` : "\r\n\x1b[90mOturum kapandı.\x1b[0m") +
-            "\r\n\x1b[90mYeniden bağlanmak için Enter'a bas.\x1b[0m\r\n",
-        );
+        const run = this.run;
+        // Önce bekleyen çıktının çizilmesini bekle; etkin ekran ancak o zaman kesinleşir.
+        this.term.write("", () => {
+          if (this.disposed || run !== this.run) return;
+          // Tam ekran uygulamadan (vim, top) kopulduysa normal ekrana dön. Normal ekranda
+          // gönderilirse ?1049l imleci eski konumuna götürür ve mesaj çıktının üstüne yazılır.
+          const leaveAlt = this.term.buffer.active.type === "alternate" ? "\x1b[?1049l" : "";
+          // Fare ve özel yapıştırma modlarını kapat, imleci göster.
+          const reset = "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m";
+          this.term.write(
+            leaveAlt + reset +
+              (reason ? `\r\n\x1b[31m${reason}\x1b[0m` : "\r\n\x1b[90mOturum kapandı.\x1b[0m") +
+              "\r\n\x1b[90mYeniden bağlanmak için Enter'a bas.\x1b[0m\r\n",
+          );
+        });
         break;
       }
       case "hostKey":

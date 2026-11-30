@@ -4,7 +4,10 @@ use std::{borrow::Cow, sync::Arc, time::Duration};
 
 use russh::{
     client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse as Kbd},
-    keys::{decode_secret_key, Error as KeyError, HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKey, PublicKeyOrCertificate},
+    keys::{
+        decode_secret_key, Error as KeyError, HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKey,
+        PublicKeyOrCertificate,
+    },
     ChannelMsg, Disconnect, MethodKind,
 };
 use tokio::{net::TcpStream, sync::mpsc};
@@ -41,8 +44,8 @@ impl client::Handler for Client {
         let known = self.app.vault().data()?.known_hosts.get(&self.target).cloned();
 
         if let Some(known) = known {
-            let trusted = PublicKey::from_openssh(&known)
-                .map_err(|_| Error::msg("Kayıtlı sunucu anahtarı okunamadı"))?;
+            let trusted =
+                PublicKey::from_openssh(&known).map_err(|_| Error::msg("Kayıtlı sunucu anahtarı okunamadı"))?;
             if trusted.key_data() == key.key_data() {
                 return Ok(true);
             }
@@ -72,13 +75,7 @@ impl client::Handler for Client {
 }
 
 /// Oturumun tüm ömrü: bağlan, doğrula, kabuğu çalıştır, kapanışı bildir.
-pub async fn run(
-    app: Arc<App>,
-    host: Host,
-    mut rx: mpsc::UnboundedReceiver<Cmd>,
-    ui: Ui,
-    mut size: (u16, u16),
-) {
+pub async fn run(app: Arc<App>, host: Host, mut rx: mpsc::UnboundedReceiver<Cmd>, ui: Ui, mut size: (u16, u16)) {
     let result = async {
         let handle = {
             let work = establish(&app, &host, &ui);
@@ -114,10 +111,7 @@ async fn establish(app: &Arc<App>, host: &Host, ui: &Ui) -> Result<Handle<Client
         .map_err(|e| Error::msg(format!("{target} adresine bağlanılamadı: {e}")))?;
     let _ = socket.set_nodelay(true);
 
-    let mut config = client::Config {
-        keepalive_interval: Some(Duration::from_secs(30)),
-        ..Default::default()
-    };
+    let mut config = client::Config { keepalive_interval: Some(Duration::from_secs(30)), ..Default::default() };
     // Kayıtlı anahtarın algoritmasını öne al: sunucu yeni tür anahtar eklerse yanlış alarm olmasın.
     let known = app.vault().data()?.known_hosts.get(&target).cloned();
     if let Some(alg) = known.and_then(|k| PublicKey::from_openssh(&k).ok()).map(|k| k.algorithm()) {

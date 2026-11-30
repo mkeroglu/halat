@@ -217,7 +217,16 @@ impl Bw {
     }
 
     pub async fn unlock(&mut self, path: &str, password: &str) -> Result<()> {
-        let out = run(path, &["unlock", "--passwordenv", PW_ENV, "--raw"], &[(PW_ENV, password)]).await?;
+        let out =
+            run(path, &["unlock", "--passwordenv", PW_ENV, "--raw"], &[(PW_ENV, password)]).await.map_err(|e| {
+                // Bazı bw sürümleri yanlış parolada yalnızca şifre çözme hatası yazar.
+                let text = e.to_string().to_lowercase();
+                if text.contains("decryption") || text.contains("invalid master password") {
+                    Error::msg("Bitwarden ana parolası yanlış")
+                } else {
+                    e
+                }
+            })?;
         self.store(&out)
     }
 
