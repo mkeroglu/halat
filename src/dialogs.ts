@@ -112,6 +112,7 @@ export function hostDialog(host: Host | null, groups: string[], done: () => void
           onclick: () => {
             color = key;
             drawColors();
+            refocus(swatches);
           },
         }),
       ),
@@ -138,7 +139,11 @@ export function hostDialog(host: Host | null, groups: string[], done: () => void
             type: "button",
             role: "radio",
             "aria-checked": String(kind === auth.kind),
-            onclick: () => kind !== auth.kind && setAuth(emptyAuth(kind, host?.auth)),
+            onclick: () => {
+              if (kind === auth.kind) return;
+              setAuth(emptyAuth(kind, host?.auth));
+              refocus(segments);
+            },
           },
           label,
         ),
@@ -227,6 +232,11 @@ export function hostDialog(host: Host | null, groups: string[], done: () => void
     ),
   );
   address.focus();
+}
+
+/** Düğmeler yeniden çizildikten sonra klavye odağını seçili olana verir. */
+function refocus(group: HTMLElement) {
+  group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
 }
 
 function confirmButton(label: string, confirm: string, run: () => Promise<void>) {

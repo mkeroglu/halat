@@ -20,7 +20,8 @@
 ### Windows 10 / 11 / Server 2022 (x64)
 
 1. [Releases](https://github.com/mkeroglu/halat/releases/latest) sayfasını GitHub hesabınla aç.
-2. `Halat_<sürüm>_x64-setup.exe` dosyasını indirip çalıştır. Yönetici yetkisi gerekmez.
+2. `Halat_<sürüm>_x64-setup.exe` dosyasını indirip çalıştır. Halat yalnızca senin kullanıcına kurulur.
+   Dosya WebView2'yi de içerdiği için yaklaşık 300 MB. WebView2 kurulu değilse kurulum birkaç dakika sürebilir.
 
 Repo indirildiyse ve [GitHub CLI](https://cli.github.com) ile giriş yapıldıysa, aşağıdaki betik indirir, SHA-256 doğrular ve kurar:
 

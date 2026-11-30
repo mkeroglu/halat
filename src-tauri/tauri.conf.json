@@ -18,6 +18,7 @@
         "height": 840,
         "minWidth": 760,
         "minHeight": 480,
+        "preventOverflow": true,
         "backgroundColor": "#0b1118",
         "dragDropEnabled": false
       }
@@ -35,7 +36,7 @@
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "windows": {
       "webviewInstallMode": { "type": "offlineInstaller" },
-      "nsis": { "installMode": "currentUser", "languages": ["Turkish", "English"], "displayLanguageSelector": false }
+      "nsis": { "installerIcon": "icons/icon.ico", "installMode": "currentUser", "languages": ["Turkish", "English"], "displayLanguageSelector": false }
     }
   }
 }

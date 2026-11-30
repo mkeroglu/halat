@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { compute, leaf, leaves, neighbor, removeLeaf, splitLeaf, GAP, type Node } from "../src/layout.ts";
-import { isTerminalReport, matches } from "../src/input.ts";
+import { isBrowserShortcut, isTerminalReport, matches } from "../src/input.ts";
 
 const area = { x: 0, y: 0, w: 1006, h: 606 };
 
@@ -45,4 +45,14 @@ test("arama Türkçe harfleri ve çoklu kelimeyi anlar", () => {
   assert.equal(matches("odeme db", ["Ödeme", "prod-db01"]), true);
   assert.equal(matches("ISTANBUL", ["İstanbul"]), true);
   assert.equal(matches("test", ["prod"]), false);
+});
+
+test("webview kısayolları engellenir, düzenleme kısayolları serbesttir", () => {
+  const key = (code: string, o = {}) => ({ code, key: code, ctrlKey: false, metaKey: false, altKey: false, ...o });
+  for (const k of [key("F5"), key("KeyR", { ctrlKey: true }), key("KeyP", { ctrlKey: true }), key("ArrowLeft", { altKey: true })]) {
+    assert.equal(isBrowserShortcut(k), true, k.code);
+  }
+  for (const k of [key("KeyC", { ctrlKey: true }), key("KeyV", { ctrlKey: true }), key("KeyA", { metaKey: true }), key("KeyR")]) {
+    assert.equal(isBrowserShortcut(k), false, k.code);
+  }
 });

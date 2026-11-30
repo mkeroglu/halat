@@ -10,7 +10,7 @@ import "./styles.css";
 import { api, type Host, type Settings, type Target } from "./api";
 import { bitwardenDialog, hostDialog, palette, settingsDialog } from "./dialogs";
 import { busy, errorText, field, h, icon, iconButton, logo, toast } from "./dom";
-import { matches } from "./input";
+import { isBrowserShortcut, matches } from "./input";
 import { hostColor } from "./theme";
 import { Workspace } from "./workspace";
 
@@ -286,7 +286,11 @@ function handleShortcut(e: KeyboardEvent): boolean {
   return false;
 }
 window.addEventListener("keydown", (e) => {
-  if (!e.defaultPrevented) handleShortcut(e);
+  if (!e.defaultPrevented && !handleShortcut(e) && isBrowserShortcut(e)) e.preventDefault();
+});
+// WebView2'nin sağ tık menüsünde "Yenile" var; yenileme açık panelleri siler. Metin alanlarında menü kalır.
+window.addEventListener("contextmenu", (e) => {
+  if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
 });
 
 // ---- Kilit ----
