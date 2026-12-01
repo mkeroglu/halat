@@ -137,6 +137,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 | SSH agent, jump hosts, 2FA, host key changes, all tunnel types, SFTP, server status and recording | Real OpenSSH server (2FA: test SSH server) on Linux for every change |
 | Copy, paste, `Ctrl+C`, mouse mode and broadcast | Real app on a virtual Linux display for every change |
 | `.deb` and `.AppImage` | Installed or started, then the app tests are run for every release |
+| Small installer, `Ctrl+C` / `Ctrl+V` and broadcast on Windows | Tested manually with a 0.3.0 release candidate on Windows Server 2022 |
 | `bw` with Vaultwarden | Tested manually on Linux |
 | Bitwarden desktop agent on Windows | Tested manually with v0.1.0 on Windows Server 2022 |
 | `oc` integration | Argument tests and a simulated `oc`. **Not tested with a real cluster** |

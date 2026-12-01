@@ -130,6 +130,7 @@ Açık bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 | SSH agent, jump host, 2FA, anahtar değişikliği, tüm tünel türleri, SFTP, sunucu durumu, kayıt | Her değişiklikte Linux'ta gerçek OpenSSH (2FA: test SSH sunucusu) |
 | Kopyala/yapıştır, `Ctrl+C`, fare modu, yayın | Her değişiklikte sanal Linux ekranında gerçek uygulama |
 | `.deb` ve `.AppImage` | Her sürümde kurulur veya başlatılır, ardından arayüz testleri çalışır |
+| Windows'ta küçük kurulum, `Ctrl+C` / `Ctrl+V` ve yayın | 0.3.0 sürüm adayıyla Windows Server 2022'de elle |
 | `bw` ve Vaultwarden | Linux'ta elle |
 | Windows'ta Bitwarden masaüstü agent'ı | v0.1.0 ile Windows Server 2022'de elle |
 | `oc` | Argüman testleri ve sahte `oc`. **Gerçek cluster'da denenmedi** |
