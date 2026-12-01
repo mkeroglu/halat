@@ -177,8 +177,6 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | gdkwayland-sys | 0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | Rust | gdkx11 | 0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | Rust | gdkx11-sys | 0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
-| Rust | generic-array | 0.14.9 | MIT | https://github.com/fizyk20/generic-array.git |
-| Rust | generic-array | 1.4.5 | MIT | https://github.com/fizyk20/generic-array.git |
 | Rust | gethostname | 1.1.0 | Apache-2.0 | https://codeberg.org/swsnr/gethostname.rs.git |
 | Rust | getrandom | 0.2.17 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | Rust | getrandom | 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
@@ -340,7 +338,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | phf_shared | 0.14.0 | MIT | https://github.com/rust-phf/rust-phf |
 | Rust | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite |
 | Rust | piper | 0.2.5 | MIT OR Apache-2.0 | https://github.com/smol-rs/piper |
-| Rust | pkcs1 | 0.8.0-rc.4 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
+| Rust | pkcs1 | 0.8.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | pkcs5 | 0.8.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | pkcs8 | 0.11.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | plist | 1.10.5 | MIT | https://github.com/ebarnard/rust-plist/ |
@@ -379,8 +377,8 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | rfc6979 | 0.6.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/signatures |
 | Rust | rfd | 0.18.0 | MIT | https://github.com/PolyMeilex/rfd |
 | Rust | ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
-| Rust | rsa | 0.10.0-rc.18 | MIT OR Apache-2.0 | https://github.com/RustCrypto/RSA |
-| Rust | russh | 0.63.3 | Apache-2.0 | https://github.com/warp-tech/russh |
+| Rust | rsa | 0.10.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/RSA |
+| Rust | russh | 0.65.4 | Apache-2.0 | https://github.com/warp-tech/russh |
 | Rust | russh-cryptovec | 0.62.0 | Apache-2.0 | https://github.com/warp-tech/russh |
 | Rust | russh-sftp | 4.0.0 | Apache-2.0 | https://github.com/AspectUnk/russh-sftp |
 | Rust | russh-util | 0.52.0 | Apache-2.0 | https://github.com/warp-tech/russh |
@@ -434,7 +432,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | sponge-cursor | 0.1.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | Rust | ssh-cipher | 0.3.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
 | Rust | ssh-encoding | 0.3.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
-| Rust | ssh-key | 0.7.0-rc.11 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
+| Rust | ssh-key | 0.7.0-rc.12 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
 | Rust | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | https://github.com/storyyeller/stable_deref_trait |
 | Rust | string_cache | 0.11.0 | MIT OR Apache-2.0 | https://github.com/servo/string-cache |
 | Rust | strip-ansi-escapes | 0.2.1 | Apache-2.0/MIT | https://github.com/luser/strip-ansi-escapes |
