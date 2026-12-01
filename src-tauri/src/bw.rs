@@ -9,7 +9,10 @@ use serde::{Deserialize, Serialize};
 use tokio::process::Command;
 use zeroize::{Zeroize, Zeroizing};
 
-use crate::error::{Error, Result};
+use crate::{
+    error::{Error, Result},
+    tr,
+};
 
 const TIMEOUT: Duration = Duration::from_secs(60);
 const PW_ENV: &str = "HALAT_BW_PASSWORD";
@@ -112,14 +115,20 @@ impl Item {
                 return Ok(Secret::Password { username: login.username.take(), password: Zeroizing::new(pw) });
             }
         }
-        Err(Error::msg(format!("Bitwarden kaydında parola ya da SSH anahtarı yok: {}", self.name)))
+        Err({
+            let name = &self.name;
+            Error::msg(tr!(
+                "Bitwarden kaydında parola ya da SSH anahtarı yok: {name}",
+                "The Bitwarden item has no password or SSH key: {name}"
+            ))
+        })
     }
 }
 
 fn program(configured: &str) -> Result<std::path::PathBuf> {
     let name = if configured.trim().is_empty() { "bw" } else { configured.trim() };
     // which, Windows'ta npm ile gelen bw.cmd dosyasını da bulur.
-    which::which(name).map_err(|_| Error::msg("Bitwarden CLI (bw) bulunamadı"))
+    which::which(name).map_err(|_| Error::msg(tr!("Bitwarden CLI (bw) bulunamadı", "Bitwarden CLI (bw) was not found")))
 }
 
 /// bw'yi çalıştırır. stdin kapalıdır, bu yüzden beklenmedik bir soru süreci asılı bırakmaz.
@@ -140,7 +149,7 @@ async fn run(bw_path: &str, args: &[&str], env: &[(&str, &str)]) -> Result<Zeroi
 
     let out = tokio::time::timeout(TIMEOUT, cmd.output())
         .await
-        .map_err(|_| Error::msg("Bitwarden CLI zaman aşımına uğradı"))??;
+        .map_err(|_| Error::msg(tr!("Bitwarden CLI zaman aşımına uğradı", "Bitwarden CLI timed out")))??;
     let stdout = Zeroizing::new(out.stdout);
     if out.status.success() {
         return Ok(stdout);
@@ -151,18 +160,27 @@ async fn run(bw_path: &str, args: &[&str], env: &[(&str, &str)]) -> Result<Zeroi
 }
 
 fn parse<T: for<'a> Deserialize<'a>>(out: &[u8]) -> Result<T> {
-    serde_json::from_slice(out).map_err(|_| Error::msg("Bitwarden CLI çıktısı okunamadı"))
+    serde_json::from_slice(out)
+        .map_err(|_| Error::msg(tr!("Bitwarden CLI çıktısı okunamadı", "Could not read the Bitwarden CLI output")))
 }
 
 impl Bw {
     fn session(&self) -> Result<Zeroizing<String>> {
-        self.session.clone().ok_or_else(|| Error::msg("Bitwarden CLI kilitli. Sol alttan kilidini aç."))
+        self.session.clone().ok_or_else(|| {
+            Error::msg(tr!(
+                "Bitwarden CLI kilitli. Sol alttan kilidini aç.",
+                "Bitwarden CLI is locked. Unlock it from the bottom left."
+            ))
+        })
     }
 
     fn store(&mut self, out: &[u8]) -> Result<()> {
         let token = std::str::from_utf8(out).unwrap_or("").trim();
         if token.is_empty() || token.contains(char::is_whitespace) {
-            return Err(Error::msg("Bitwarden oturum anahtarı alınamadı"));
+            return Err(Error::msg(tr!(
+                "Bitwarden oturum anahtarı alınamadı",
+                "Could not get a Bitwarden session key"
+            )));
         }
         self.session = Some(Zeroizing::new(token.to_owned()));
         Ok(())
@@ -203,12 +221,15 @@ impl Bw {
     pub async fn login(&mut self, path: &str, email: &str, password: &str, code: Option<&str>) -> Result<()> {
         let email = email.trim();
         if email.is_empty() || email.starts_with('-') {
-            return Err(Error::msg("Geçerli bir e-posta gir"));
+            return Err(Error::msg(tr!("Geçerli bir e-posta gir", "Enter a valid email address")));
         }
         let mut args = vec!["login", email, "--passwordenv", PW_ENV, "--raw"];
         if let Some(c) = code.map(str::trim).filter(|c| !c.is_empty()) {
             if !c.chars().all(|ch| ch.is_ascii_digit()) {
-                return Err(Error::msg("Doğrulama kodu yalnızca rakam olmalı"));
+                return Err(Error::msg(tr!(
+                    "Doğrulama kodu yalnızca rakam olmalı",
+                    "The verification code must contain only digits"
+                )));
             }
             args.extend(["--method", "0", "--code", c]);
         }
@@ -222,7 +243,7 @@ impl Bw {
                 // Bazı bw sürümleri yanlış parolada yalnızca şifre çözme hatası yazar.
                 let text = e.to_string().to_lowercase();
                 if text.contains("decryption") || text.contains("invalid master password") {
-                    Error::msg("Bitwarden ana parolası yanlış")
+                    Error::msg(tr!("Bitwarden ana parolası yanlış", "Wrong Bitwarden master password"))
                 } else {
                     e
                 }
@@ -248,7 +269,10 @@ impl Bw {
     pub async fn set_server(&self, path: &str, url: &str) -> Result<()> {
         let url = url.trim();
         if !(url.starts_with("https://") || url.starts_with("http://")) {
-            return Err(Error::msg("Sunucu adresi https:// ile başlamalı"));
+            return Err(Error::msg(tr!(
+                "Sunucu adresi https:// ile başlamalı",
+                "The server address must start with https://"
+            )));
         }
         run(path, &["config", "server", url], &[]).await.map(|_| ())
     }
@@ -263,7 +287,7 @@ impl Bw {
 
     pub async fn secret(&self, path: &str, id: &str) -> Result<Secret> {
         if id.is_empty() || !id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') || id.starts_with('-') {
-            return Err(Error::msg("Bitwarden kayıt kimliği geçersiz"));
+            return Err(Error::msg(tr!("Bitwarden kayıt kimliği geçersiz", "Invalid Bitwarden item ID")));
         }
         let t = self.session()?;
         let out = run(path, &["get", "item", id], &[("BW_SESSION", &t)]).await?;

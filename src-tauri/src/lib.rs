@@ -1,26 +1,38 @@
 mod agent;
 mod bw;
 mod error;
+mod i18n;
 mod local;
 mod model;
+mod oc;
+mod remote;
 mod session;
+mod sftp;
 mod ssh;
+mod ssh_config;
+mod tunnel;
 mod vault;
 
+#[cfg(test)]
+mod e2e;
+
 use std::{
-    path::PathBuf,
+    collections::HashMap,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, MutexGuard},
 };
 
 use serde::Serialize;
 use tauri::{
     ipc::{Channel, InvokeResponseBody},
-    Manager, State,
+    AppHandle, Manager, State,
 };
+use tauri_plugin_dialog::{DialogExt, FilePath};
+use tokio::sync::oneshot;
 use zeroize::Zeroizing;
 
 use error::{Error, Result};
-use model::{Host, Settings};
+use model::{Data, Host, Settings, Tunnel};
 use session::{Cmd, Event, Flow, Prompts, Sessions, Ui};
 
 pub struct App {
@@ -28,9 +40,25 @@ pub struct App {
     pub bw: tokio::sync::Mutex<bw::Bw>,
     sessions: Arc<Sessions>,
     prompts: Arc<Prompts>,
+    sftp: sftp::Store,
+    /// Oturum -> sunucu durumu ölçümünü durduran uç
+    stats: Mutex<HashMap<u32, oneshot::Sender<()>>>,
+    dir: PathBuf,
 }
 
 impl App {
+    fn new(dir: PathBuf) -> Self {
+        Self {
+            vault: Mutex::new(vault::Vault::new(dir.join("vault.json"))),
+            bw: Default::default(),
+            sessions: Default::default(),
+            prompts: Default::default(),
+            sftp: Default::default(),
+            stats: Default::default(),
+            dir,
+        }
+    }
+
     pub fn vault(&self) -> MutexGuard<'_, vault::Vault> {
         self.vault.lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -39,12 +67,32 @@ impl App {
         Ok(self.vault().data()?.settings.bw_path.clone())
     }
 
+    fn oc_path(&self) -> Result<String> {
+        Ok(self.vault().data()?.settings.oc_path.clone())
+    }
+
     fn ui(&self, events: Channel<Event>, data: Channel<InvokeResponseBody>) -> Ui {
-        Ui { events, data, flow: Arc::new(Flow::default()), prompts: self.prompts.clone() }
+        Ui {
+            context: String::new(),
+            recorder: Default::default(),
+            events,
+            data,
+            flow: Arc::new(Flow::default()),
+            prompts: self.prompts.clone(),
+        }
     }
 }
 
 type AppState<'a> = State<'a, Arc<App>>;
+
+fn not_found() -> Error {
+    Error::msg(tr!("Sunucu bulunamadı", "Host not found"))
+}
+
+#[tauri::command]
+fn language_set(lang: String) {
+    i18n::set(&lang);
+}
 
 // ---- Kasa ----
 
@@ -64,7 +112,7 @@ fn vault_status(app: AppState) -> VaultStatus {
 async fn with_password(app: AppState<'_>, password: String, create: bool) -> Result<()> {
     let app = app.inner().clone();
     let password = Zeroizing::new(password);
-    tauri::async_runtime::spawn_blocking(move || {
+    blocking(move || {
         let mut v = app.vault();
         if create {
             v.create(&password)
@@ -73,7 +121,6 @@ async fn with_password(app: AppState<'_>, password: String, create: bool) -> Res
         }
     })
     .await
-    .map_err(|e| Error::msg(e.to_string()))?
 }
 
 #[tauri::command]
@@ -94,6 +141,87 @@ async fn vault_lock(app: AppState<'_>) -> Result<()> {
     Ok(())
 }
 
+#[tauri::command]
+async fn vault_change_password(app: AppState<'_>, current: String, next: String) -> Result<()> {
+    let app = app.inner().clone();
+    let (current, next) = (Zeroizing::new(current), Zeroizing::new(next));
+    blocking(move || app.vault().change_password(&current, &next)).await
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tauri::async_runtime::spawn_blocking(f).await.map_err(|e| Error::msg(e.to_string()))?
+}
+
+fn to_path(p: FilePath) -> Option<PathBuf> {
+    p.into_path().ok()
+}
+
+const BACKUP_EXT: &str = "halat";
+
+/// Kullanıcı vazgeçerse `false` döner.
+#[tauri::command]
+async fn backup_export(handle: AppHandle, app: AppState<'_>, password: String) -> Result<bool> {
+    let password = Zeroizing::new(password);
+    let data = app.vault().data()?.clone();
+    let (tx, rx) = oneshot::channel();
+    let dialog = handle.dialog().file().add_filter("Halat", &[BACKUP_EXT]).set_file_name("halat-backup.halat");
+    dialog.save_file(move |p| drop(tx.send(p.and_then(to_path))));
+    let Ok(Some(path)) = rx.await else { return Ok(false) };
+    blocking(move || vault::export(&path, &password, &data)).await?;
+    Ok(true)
+}
+
+#[derive(Serialize)]
+struct Imported {
+    hosts: usize,
+    tunnels: usize,
+}
+
+/// Yedekteki yeni kayıtları ekler. Var olan sunucu ve güvenilen anahtarlar değiştirilmez;
+/// arayüz ayarları yalnızca istenirse yedektekilerle değiştirilir.
+fn merge(data: &mut Data, backup: Data, replace_prefs: bool) -> Imported {
+    let mut n = Imported { hosts: 0, tunnels: 0 };
+    for h in backup.hosts {
+        if !data.hosts.iter().any(|x| x.id == h.id) {
+            data.hosts.push(h);
+            n.hosts += 1;
+        }
+    }
+    for t in backup.tunnels {
+        if !data.tunnels.iter().any(|x| x.id == t.id) && data.hosts.iter().any(|h| h.id == t.host_id) {
+            data.tunnels.push(t);
+            n.tunnels += 1;
+        }
+    }
+    for (k, v) in backup.known_hosts {
+        data.known_hosts.entry(k).or_insert(v);
+    }
+    if replace_prefs {
+        data.prefs = backup.prefs;
+    }
+    n
+}
+
+#[tauri::command]
+async fn backup_import(
+    handle: AppHandle,
+    app: AppState<'_>,
+    password: String,
+    replace_prefs: bool,
+) -> Result<Option<Imported>> {
+    let password = Zeroizing::new(password);
+    let (tx, rx) = oneshot::channel();
+    let dialog = handle.dialog().file().add_filter("Halat", &[BACKUP_EXT]);
+    dialog.pick_file(move |p| drop(tx.send(p.and_then(to_path))));
+    let Ok(Some(path)) = rx.await else { return Ok(None) };
+    let app = app.inner().clone();
+    blocking(move || {
+        let backup = vault::import(&path, &password)?;
+        app.vault().update(|d| Ok(Some(merge(d, backup, replace_prefs))))
+    })
+    .await
+}
+
 // ---- Sunucular ve ayarlar ----
 
 #[tauri::command]
@@ -101,32 +229,91 @@ fn hosts_list(app: AppState) -> Result<Vec<Host>> {
     Ok(app.vault().data()?.hosts.clone())
 }
 
-#[tauri::command]
-fn host_save(app: AppState, mut host: Host) -> Result<Host> {
+fn store_host(data: &mut Data, mut host: Host) -> Result<Host> {
     host.address = host.address.trim().to_owned();
     host.name = host.name.trim().to_owned();
     if host.address.is_empty() || host.port == 0 {
-        return Err(Error::msg("Adres ve port gerekli"));
+        return Err(Error::msg(tr!("Adres ve port gerekli", "An address and port are required")));
     }
     if host.name.is_empty() {
         host.name = host.address.clone();
     }
-    app.vault().update(|d| {
-        if host.id.is_empty() {
-            host.id = uuid::Uuid::new_v4().to_string();
-            d.hosts.push(host.clone());
-        } else {
-            let slot = d.hosts.iter_mut().find(|h| h.id == host.id);
-            *slot.ok_or_else(|| Error::msg("Sunucu bulunamadı"))? = host.clone();
+    if host.id.is_empty() {
+        host.id = uuid::Uuid::new_v4().to_string();
+        data.hosts.push(host.clone());
+    } else {
+        let slot = data.hosts.iter_mut().find(|h| h.id == host.id);
+        *slot.ok_or_else(not_found)? = host.clone();
+    }
+    // Döngüyü kaydederken yakala; bağlanırken değil.
+    ssh::route(&data.hosts, &host)?;
+    Ok(host)
+}
+
+#[tauri::command]
+fn host_save(app: AppState, host: Host) -> Result<Host> {
+    app.vault().update(|d| store_host(d, host))
+}
+
+/// Toplu ekleme. `jumpHost` listedeki başka bir sunucunun geçici kimliği olabilir.
+#[tauri::command]
+fn hosts_import(app: AppState, hosts: Vec<Host>) -> Result<usize> {
+    app.vault().update(|d| import_hosts(d, hosts))
+}
+
+fn import_hosts(data: &mut Data, mut hosts: Vec<Host>) -> Result<usize> {
+    let ids: HashMap<String, String> = hosts.iter().map(|h| (h.id.clone(), uuid::Uuid::new_v4().to_string())).collect();
+    for h in &mut hosts {
+        h.id = ids[&h.id].clone();
+        if let Some(id) = ids.get(&h.jump_host) {
+            h.jump_host = id.clone();
         }
-        Ok(host)
-    })
+    }
+    data.hosts.extend(hosts.iter().cloned());
+    let n = hosts.len();
+    for h in hosts {
+        store_host(data, h)?;
+    }
+    Ok(n)
 }
 
 #[tauri::command]
 fn host_delete(app: AppState, id: String) -> Result<()> {
     app.vault().update(|d| {
+        let users: Vec<&str> = d.hosts.iter().filter(|h| h.jump_host == id).map(|h| h.name.as_str()).collect();
+        if !users.is_empty() {
+            let users = users.join(", ");
+            return Err(Error::msg(tr!(
+                "Bu sunucu jump host olarak kullanılıyor: {users}",
+                "This host is used as a jump host by: {users}"
+            )));
+        }
         d.hosts.retain(|h| h.id != id);
+        d.tunnels.retain(|t| t.host_id != id);
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn ssh_config_read(handle: AppHandle) -> Result<ssh_config::Parsed> {
+    let home = handle.path().home_dir().map_err(|e| Error::msg(e.to_string()))?;
+    let path = home.join(".ssh").join("config");
+    let text = std::fs::read_to_string(&path).map_err(|e| {
+        let path = path.display();
+        Error::msg(tr!("{path} okunamadı: {e}", "Could not read {path}: {e}"))
+    })?;
+    Ok(ssh_config::parse(&text, &home.to_string_lossy()))
+}
+
+#[tauri::command]
+fn prefs_get(app: AppState) -> Result<serde_json::Value> {
+    Ok(app.vault().data()?.prefs.clone())
+}
+
+#[tauri::command]
+fn prefs_save(app: AppState, prefs: serde_json::Value) -> Result<()> {
+    app.vault().update(|d| {
+        d.prefs = prefs;
         Ok(())
     })
 }
@@ -205,6 +392,231 @@ async fn bw_search(app: AppState<'_>, query: String) -> Result<Vec<bw::ItemSumma
     app.bw.lock().await.search(&path, &query).await
 }
 
+// ---- Tüneller ----
+
+#[tauri::command]
+fn tunnels_list(app: AppState) -> Result<Vec<Tunnel>> {
+    Ok(app.vault().data()?.tunnels.clone())
+}
+
+#[tauri::command]
+fn tunnel_save(app: AppState, mut tunnel: Tunnel) -> Result<()> {
+    tunnel::validate(&tunnel)?;
+    app.vault().update(|d| {
+        if !d.hosts.iter().any(|h| h.id == tunnel.host_id) {
+            return Err(not_found());
+        }
+        if tunnel.id.is_empty() {
+            tunnel.id = uuid::Uuid::new_v4().to_string();
+            d.tunnels.push(tunnel);
+        } else if let Some(slot) = d.tunnels.iter_mut().find(|t| t.id == tunnel.id) {
+            *slot = tunnel;
+        }
+        Ok(())
+    })
+}
+
+#[tauri::command]
+fn tunnel_delete(app: AppState, id: String) -> Result<()> {
+    app.vault().update(|d| {
+        d.tunnels.retain(|t| t.id != id);
+        Ok(())
+    })
+}
+
+/// Tünel de bir oturumdur: durumunu `events` ile bildirir, `session_close` ile kapanır.
+#[tauri::command]
+async fn tunnel_open(
+    app: AppState<'_>,
+    id: String,
+    events: Channel<Event>,
+    data: Channel<InvokeResponseBody>,
+) -> Result<u32> {
+    let (tunnel, host) = {
+        let vault = app.vault();
+        let d = vault.data()?;
+        let t = d.tunnels.iter().find(|t| t.id == id).cloned().ok_or_else(not_found)?;
+        let h = d.hosts.iter().find(|h| h.id == t.host_id).cloned().ok_or_else(not_found)?;
+        (t, h)
+    };
+    let app = app.inner().clone();
+    let ui = app.ui(events, data);
+    let (session, rx) = app.sessions.open(&ui);
+    tauri::async_runtime::spawn(async move {
+        tunnel::run(app.clone(), tunnel, host, rx, ui).await;
+        app.sessions.remove(session);
+    });
+    Ok(session)
+}
+
+// ---- SFTP ----
+
+#[tauri::command]
+async fn sftp_list(app: AppState<'_>, id: u32, path: String) -> Result<sftp::Listing> {
+    sftp_of(&app, id).await?.list(&path).await
+}
+
+async fn sftp_of(app: &App, id: u32) -> Result<Arc<sftp::Sftp>> {
+    app.sftp.get(id, app.sessions.conn(id)?).await
+}
+
+#[tauri::command]
+async fn sftp_mkdir(app: AppState<'_>, id: u32, path: String) -> Result<()> {
+    sftp_of(&app, id).await?.mkdir(&path).await
+}
+
+#[tauri::command]
+async fn sftp_rename(app: AppState<'_>, id: u32, from: String, to: String) -> Result<()> {
+    sftp_of(&app, id).await?.rename(&from, &to).await
+}
+
+#[tauri::command]
+async fn sftp_delete(app: AppState<'_>, id: u32, path: String) -> Result<()> {
+    sftp_of(&app, id).await?.delete(&path).await
+}
+
+#[tauri::command]
+async fn sftp_read_text(app: AppState<'_>, id: u32, path: String) -> Result<sftp::TextFile> {
+    sftp_of(&app, id).await?.read_text(&path).await
+}
+
+#[tauri::command]
+async fn sftp_write_text(app: AppState<'_>, id: u32, path: String, text: String, modified: u32) -> Result<u32> {
+    sftp_of(&app, id).await?.write_text(&path, &text, modified).await
+}
+
+#[tauri::command]
+async fn sftp_cwd(app: AppState<'_>, id: u32) -> Result<String> {
+    let conn = app.sessions.conn(id)?;
+    remote::cwd(&conn).await
+}
+
+#[tauri::command]
+async fn pick_folder(handle: AppHandle) -> Option<PathBuf> {
+    let (tx, rx) = oneshot::channel();
+    handle.dialog().file().pick_folder(move |p| drop(tx.send(p.and_then(to_path))));
+    rx.await.ok().flatten()
+}
+
+#[tauri::command]
+async fn pick_files(handle: AppHandle) -> Vec<PathBuf> {
+    let (tx, rx) = oneshot::channel();
+    handle.dialog().file().pick_files(move |p| drop(tx.send(p)));
+    rx.await.ok().flatten().unwrap_or_default().into_iter().filter_map(to_path).collect()
+}
+
+/// Aktarım bitene kadar sürer; ilerleme `out` kanalından gelir.
+async fn run_job(app: &App, id: u32, job: u32, work: sftp::Job, out: Channel<sftp::Progress>) -> Result<()> {
+    let sftp = sftp_of(app, id).await?;
+    let cancel = app.sftp.begin(job);
+    sftp::transfer(&sftp, work, &out, &cancel).await;
+    app.sftp.end(job);
+    Ok(())
+}
+
+#[tauri::command]
+async fn sftp_download(
+    app: AppState<'_>,
+    id: u32,
+    job: u32,
+    paths: Vec<String>,
+    dest: PathBuf,
+    out: Channel<sftp::Progress>,
+) -> Result<()> {
+    run_job(&app, id, job, sftp::Job::Download { paths, dest }, out).await
+}
+
+#[tauri::command]
+async fn sftp_upload(
+    app: AppState<'_>,
+    id: u32,
+    job: u32,
+    locals: Vec<PathBuf>,
+    dest: String,
+    out: Channel<sftp::Progress>,
+) -> Result<()> {
+    run_job(&app, id, job, sftp::Job::Upload { locals, dest }, out).await
+}
+
+#[tauri::command]
+fn transfer_cancel(app: AppState, job: u32) {
+    app.sftp.cancel(job);
+}
+
+// ---- Sunucu durumu ve oturum kaydı ----
+
+#[tauri::command]
+async fn stats_start(app: AppState<'_>, id: u32, out: Channel<remote::Stats>) -> Result<()> {
+    let conn = app.sessions.conn(id)?;
+    let (tx, rx) = oneshot::channel();
+    // Önceki ölçüm varsa göndericisi düşer ve durur.
+    app.stats.lock().unwrap().insert(id, tx);
+    remote::stats(&conn, out, rx).await
+}
+
+#[tauri::command]
+fn stats_stop(app: AppState, id: u32) {
+    app.stats.lock().unwrap().remove(&id);
+}
+
+fn create_log(dir: &Path, label: &str) -> Result<(std::fs::File, PathBuf)> {
+    let keep = |c: char| if c.is_ascii_alphanumeric() || "-_.".contains(c) { c } else { '_' };
+    let label: String = label.chars().map(keep).take(120).collect();
+    let path = dir.join(format!("halat-{label}.log"));
+    std::fs::create_dir_all(dir)?;
+    let mut opts = std::fs::OpenOptions::new();
+    opts.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        opts.mode(0o600);
+    }
+    Ok((opts.open(&path)?, path))
+}
+
+/// Oturum çıktısını düz metin dosyasına yazmaya başlar ve dosya yolunu döner.
+#[tauri::command]
+fn record_start(app: AppState, id: u32, label: String) -> Result<PathBuf> {
+    let configured = app.vault().data()?.settings.log_dir.trim().to_owned();
+    let dir = if configured.is_empty() { app.dir.join("logs") } else { PathBuf::from(configured) };
+    let recorder = app.sessions.recorder(id)?;
+    let (file, path) = create_log(&dir, &label)?;
+    recorder.start(file);
+    Ok(path)
+}
+
+#[tauri::command]
+fn record_stop(app: AppState, id: u32) -> Result<()> {
+    app.sessions.recorder(id)?.stop();
+    Ok(())
+}
+
+// ---- OpenShift ----
+
+#[tauri::command]
+async fn oc_contexts(app: AppState<'_>) -> Result<oc::Contexts> {
+    let path = app.oc_path()?;
+    oc::contexts(&path).await
+}
+
+#[tauri::command]
+async fn oc_nodes(app: AppState<'_>, context: String) -> Result<Vec<String>> {
+    let path = app.oc_path()?;
+    oc::nodes(&path, &context).await
+}
+
+#[tauri::command]
+async fn oc_namespaces(app: AppState<'_>, context: String) -> Result<Vec<String>> {
+    let path = app.oc_path()?;
+    oc::namespaces(&path, &context).await
+}
+
+#[tauri::command]
+async fn oc_pods(app: AppState<'_>, context: String, namespace: String) -> Result<Vec<oc::Pod>> {
+    let path = app.oc_path()?;
+    oc::pods(&path, &context, &namespace).await
+}
+
 // ---- Oturumlar ----
 
 #[tauri::command]
@@ -217,28 +629,38 @@ async fn ssh_open(
     data: Channel<InvokeResponseBody>,
 ) -> Result<u32> {
     let host = app.vault().data()?.hosts.iter().find(|h| h.id == host_id).cloned();
-    let host = host.ok_or_else(|| Error::msg("Sunucu bulunamadı"))?;
+    let host = host.ok_or_else(not_found)?;
     let app = app.inner().clone();
     let ui = app.ui(events, data);
-    let (id, rx) = app.sessions.open(ui.flow.clone());
+    let (id, rx) = app.sessions.open(&ui);
     tauri::async_runtime::spawn(async move {
-        ssh::run(app.clone(), host, rx, ui, (cols, rows)).await;
+        ssh::run(app.clone(), id, host, rx, ui, (cols, rows)).await;
         app.sessions.remove(id);
+        app.stats.lock().unwrap().remove(&id);
+        app.sftp.forget(id).await;
     });
     Ok(id)
 }
 
+/// `oc` boşsa yerel kabuk, doluysa OpenShift oturumu açılır.
 #[tauri::command]
 async fn local_open(
     app: AppState<'_>,
+    oc: Option<oc::Target>,
     cols: u16,
     rows: u16,
     events: Channel<Event>,
     data: Channel<InvokeResponseBody>,
 ) -> Result<u32> {
+    // Kasa kilitliyken yeni oturum açılmaz.
+    let path = app.oc_path()?;
+    let cmd = match &oc {
+        Some(target) => oc::command(&path, target)?,
+        None => local::shell(),
+    };
     let ui = app.ui(events, data);
-    let (id, rx) = app.sessions.open(ui.flow.clone());
-    local::open(app.sessions.clone(), id, rx, ui, cols, rows).inspect_err(|_| app.sessions.remove(id))?;
+    let (id, rx) = app.sessions.open(&ui);
+    local::open(cmd, app.sessions.clone(), id, rx, ui, cols, rows).inspect_err(|_| app.sessions.remove(id))?;
     Ok(id)
 }
 
@@ -271,6 +693,7 @@ fn prompt_reply(app: AppState, prompt_id: u32, answers: Option<Vec<String>>) {
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_clipboard_manager::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             // HALAT_DATA_DIR taşınabilir kullanım ve testler içindir.
@@ -278,25 +701,28 @@ pub fn run() {
                 Some(d) => PathBuf::from(d),
                 None => app.path().app_data_dir()?,
             };
-            app.manage(Arc::new(App {
-                vault: Mutex::new(vault::Vault::new(dir.join("vault.json"))),
-                bw: Default::default(),
-                sessions: Default::default(),
-                prompts: Default::default(),
-            }));
+            app.manage(Arc::new(App::new(dir)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            language_set,
             vault_status,
             vault_create,
             vault_unlock,
             vault_lock,
+            vault_change_password,
+            backup_export,
+            backup_import,
             hosts_list,
             host_save,
+            hosts_import,
             host_delete,
             known_host_forget,
+            ssh_config_read,
             settings_get,
             settings_save,
+            prefs_get,
+            prefs_save,
             agent_status,
             bw_status,
             bw_login,
@@ -306,6 +732,30 @@ pub fn run() {
             bw_sync,
             bw_set_server,
             bw_search,
+            tunnels_list,
+            tunnel_save,
+            tunnel_delete,
+            tunnel_open,
+            sftp_list,
+            sftp_mkdir,
+            sftp_rename,
+            sftp_delete,
+            sftp_read_text,
+            sftp_write_text,
+            sftp_cwd,
+            sftp_download,
+            sftp_upload,
+            transfer_cancel,
+            pick_folder,
+            pick_files,
+            stats_start,
+            stats_stop,
+            record_start,
+            record_stop,
+            oc_contexts,
+            oc_nodes,
+            oc_namespaces,
+            oc_pods,
             ssh_open,
             local_open,
             session_write,
@@ -316,4 +766,52 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("Halat başlatılamadı");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn host(id: &str, jump: &str) -> Host {
+        serde_json::from_value(serde_json::json!({
+            "id": id, "name": id, "address": id, "port": 22, "user": "u",
+            "auth": {"kind": "password"}, "jumpHost": jump
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn import_links_jump_hosts_even_when_listed_later() {
+        let mut d = Data::default();
+        assert_eq!(import_hosts(&mut d, vec![host("db", "bastion"), host("bastion", "")]).unwrap(), 2);
+        let bastion = d.hosts.iter().find(|h| h.name == "bastion").unwrap();
+        assert_ne!(bastion.id, "bastion");
+        assert_eq!(d.hosts.iter().find(|h| h.name == "db").unwrap().jump_host, bastion.id);
+    }
+
+    #[test]
+    fn jump_loop_is_not_saved() {
+        let mut d = Data { hosts: vec![host("a", ""), host("b", "a")], ..Default::default() };
+        assert!(store_host(&mut d, host("a", "b")).is_err());
+    }
+
+    #[test]
+    fn backup_never_replaces_trusted_keys() {
+        let mut d = Data { hosts: vec![host("a", "")], ..Default::default() };
+        d.known_hosts.insert("x:22".into(), "gercek".into());
+        let mut backup = Data { hosts: vec![host("a", ""), host("b", "")], ..Default::default() };
+        backup.known_hosts.insert("x:22".into(), "sahte".into());
+        backup.prefs = serde_json::json!({"a": 1});
+        let n = merge(&mut d, backup, false);
+        assert_eq!((n.hosts, d.hosts.len(), d.known_hosts["x:22"].as_str()), (1, 2, "gercek"));
+        assert!(d.prefs.is_null());
+    }
+
+    #[test]
+    fn log_name_cannot_escape_folder() {
+        let d = tempfile::tempdir().unwrap();
+        let (_f, p) = create_log(d.path(), "../../etc/x y").unwrap();
+        assert_eq!(p.parent().unwrap(), d.path());
+        assert!(create_log(d.path(), "../../etc/x y").is_err(), "var olan kaydın üstüne yazılmaz");
+    }
 }

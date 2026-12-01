@@ -11,13 +11,23 @@ use tokio::sync::mpsc;
 use crate::{
     error::{Error, Result},
     session::{Cmd, Event, Sessions, Ui},
+    tr,
 };
 
 fn size(cols: u16, rows: u16) -> PtySize {
     PtySize { rows: rows.max(1), cols: cols.max(1), pixel_width: 0, pixel_height: 0 }
 }
 
+/// Varsayılan kabuk
+pub fn shell() -> CommandBuilder {
+    #[cfg(windows)]
+    return CommandBuilder::new("powershell.exe");
+    #[cfg(not(windows))]
+    CommandBuilder::new_default_prog()
+}
+
 pub fn open(
+    mut cmd: CommandBuilder,
     sessions: Arc<Sessions>,
     id: u32,
     mut rx: mpsc::UnboundedReceiver<Cmd>,
@@ -25,13 +35,10 @@ pub fn open(
     cols: u16,
     rows: u16,
 ) -> Result<()> {
-    let err = |e: anyhow::Error| Error::msg(format!("Yerel kabuk açılamadı: {e}"));
+    let err =
+        |e: anyhow::Error| Error::msg(tr!("Yerel terminal açılamadı: {e}", "Could not open the local terminal: {e}"));
     let pair = native_pty_system().openpty(size(cols, rows)).map_err(err)?;
 
-    #[cfg(windows)]
-    let mut cmd = CommandBuilder::new("powershell.exe");
-    #[cfg(not(windows))]
-    let mut cmd = CommandBuilder::new_default_prog();
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     cmd.env_remove("BW_SESSION");

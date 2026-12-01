@@ -12,7 +12,10 @@ use russh::keys::{
 };
 use serde::Serialize;
 
-use crate::error::{Error, Result};
+use crate::{
+    error::{Error, Result},
+    tr,
+};
 
 pub type Client = AgentClient<Box<dyn AgentStream + Send + Unpin>>;
 
@@ -75,13 +78,20 @@ pub fn endpoint(custom: &str) -> Option<Endpoint> {
 }
 
 pub async fn connect(custom: &str) -> Result<Client> {
-    let ep = endpoint(custom)
-        .ok_or_else(|| Error::msg("SSH agent bulunamadı. Bitwarden'da Ayarlar > SSH Agent seçeneğini aç."))?;
+    let ep = endpoint(custom).ok_or_else(|| {
+        Error::msg(tr!(
+            "SSH agent bulunamadı. Bitwarden'da Ayarlar > SSH Agent seçeneğini aç.",
+            "No SSH agent found. In Bitwarden, turn on Settings > Enable SSH agent."
+        ))
+    })?;
     #[cfg(unix)]
     let client = AgentClient::connect_uds(&ep.path).await;
     #[cfg(windows)]
     let client = AgentClient::connect_named_pipe(&ep.path).await;
-    client.map(|c| c.dynamic()).map_err(|e| Error::msg(format!("SSH agent'a bağlanılamadı ({}): {e}", ep.path)))
+    client.map(|c| c.dynamic()).map_err(|e| {
+        let path = &ep.path;
+        Error::msg(tr!("SSH agent'a bağlanılamadı ({path}): {e}", "Could not connect to the SSH agent ({path}): {e}"))
+    })
 }
 
 pub fn fingerprint(id: &AgentIdentity) -> String {
@@ -91,9 +101,12 @@ pub fn fingerprint(id: &AgentIdentity) -> String {
 pub async fn status(custom: &str) -> Status {
     let list = async { Ok::<_, Error>(connect(custom).await?.request_identities().await?) };
     // Kilitli Bitwarden yanıt vermeden kullanıcıyı bekleyebilir; arayüzü bekletme.
-    let result = tokio::time::timeout(Duration::from_secs(4), list)
-        .await
-        .unwrap_or_else(|_| Err(Error::msg("SSH agent yanıt vermedi. Bitwarden kilitli olabilir.")));
+    let result = tokio::time::timeout(Duration::from_secs(4), list).await.unwrap_or_else(|_| {
+        Err(Error::msg(tr!(
+            "SSH agent yanıt vermedi. Bitwarden kilitli olabilir.",
+            "The SSH agent did not respond. Bitwarden may be locked."
+        )))
+    });
     let (keys, error) = match result {
         Ok(ids) => (
             ids.iter()

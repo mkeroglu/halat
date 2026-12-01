@@ -2,6 +2,8 @@
 
 use std::{
     collections::HashMap,
+    fs::File,
+    io::Write,
     sync::{
         atomic::{AtomicBool, AtomicU32, Ordering},
         Arc, Condvar, Mutex,
@@ -13,7 +15,11 @@ use tauri::ipc::{Channel, InvokeResponseBody};
 use tokio::sync::{mpsc, oneshot, Notify};
 use zeroize::Zeroizing;
 
-use crate::error::{Error, Result};
+use crate::{
+    error::{Error, Result},
+    ssh::Conn,
+    tr,
+};
 
 /// Arayüzün henüz çizmediği en fazla veri. Aşılırsa okuma durur (ör. `yes` komutu belleği şişiremez).
 const HIGH_WATER: usize = 1024 * 1024;
@@ -123,9 +129,38 @@ impl Prompts {
     }
 }
 
+/// Oturum kaydı. Renk ve imleç kodları ayıklanır, dosyaya düz metin yazılır.
+#[derive(Default)]
+pub struct Recorder(Mutex<Option<strip_ansi_escapes::Writer<File>>>);
+
+impl Recorder {
+    pub fn start(&self, file: File) {
+        *self.0.lock().unwrap() = Some(strip_ansi_escapes::Writer::new(file));
+    }
+
+    pub fn stop(&self) {
+        if let Some(mut w) = self.0.lock().unwrap().take() {
+            let _ = w.flush();
+        }
+    }
+
+    fn write(&self, bytes: &[u8]) {
+        let mut slot = self.0.lock().unwrap();
+        if let Some(w) = slot.as_mut() {
+            // Disk dolduysa kaydı bırak, oturumu etkileme.
+            if w.write_all(bytes).and_then(|_| w.flush()).is_err() {
+                *slot = None;
+            }
+        }
+    }
+}
+
 /// Bir oturumun arayüzle konuştuğu uç.
 #[derive(Clone)]
 pub struct Ui {
+    /// Jump host zincirinde sorunun hangi sunucuya ait olduğunu gösterir.
+    pub context: String,
+    pub recorder: Arc<Recorder>,
     pub events: Channel<Event>,
     pub data: Channel<InvokeResponseBody>,
     pub flow: Arc<Flow>,
@@ -138,6 +173,7 @@ impl Ui {
     }
 
     pub fn output(&self, bytes: &[u8]) {
+        self.recorder.write(bytes);
         self.flow.add(bytes.len());
         let _ = self.data.send(InvokeResponseBody::Raw(bytes.to_vec()));
     }
@@ -150,10 +186,14 @@ impl Ui {
     pub async fn ask(&self, title: impl Into<String>, fields: Vec<Field>) -> Result<Vec<Zeroizing<String>>> {
         let expected = fields.len();
         let (prompt_id, rx) = self.prompts.open();
-        let _ = self.events.send(Event::Prompt { prompt_id, title: title.into(), fields });
+        let mut title = title.into();
+        if !self.context.is_empty() {
+            title = format!("{} · {title}", self.context);
+        }
+        let _ = self.events.send(Event::Prompt { prompt_id, title, fields });
         match rx.await {
             Ok(Some(v)) if v.len() == expected => Ok(v),
-            _ => Err(Error::msg("Kimlik doğrulama iptal edildi")),
+            _ => Err(Error::msg(tr!("Kimlik doğrulama iptal edildi", "Authentication was cancelled"))),
         }
     }
 
@@ -172,6 +212,9 @@ impl Ui {
 struct Entry {
     tx: mpsc::UnboundedSender<Cmd>,
     flow: Arc<Flow>,
+    recorder: Arc<Recorder>,
+    /// Bağlantı kurulunca dolar; SFTP ve sunucu durumu aynı bağlantıyı kullanır.
+    conn: Option<Arc<Conn>>,
 }
 
 #[derive(Default)]
@@ -181,10 +224,11 @@ pub struct Sessions {
 }
 
 impl Sessions {
-    pub fn open(&self, flow: Arc<Flow>) -> (u32, mpsc::UnboundedReceiver<Cmd>) {
+    pub fn open(&self, ui: &Ui) -> (u32, mpsc::UnboundedReceiver<Cmd>) {
         let id = self.next.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = mpsc::unbounded_channel();
-        self.map.lock().unwrap().insert(id, Entry { tx, flow });
+        let entry = Entry { tx, flow: ui.flow.clone(), recorder: ui.recorder.clone(), conn: None };
+        self.map.lock().unwrap().insert(id, entry);
         (id, rx)
     }
 
@@ -200,11 +244,31 @@ impl Sessions {
         }
     }
 
+    pub fn recorder(&self, id: u32) -> Result<Arc<Recorder>> {
+        let map = self.map.lock().unwrap();
+        map.get(&id).map(|e| e.recorder.clone()).ok_or_else(not_connected)
+    }
+
+    pub fn set_conn(&self, id: u32, conn: Arc<Conn>) {
+        if let Some(e) = self.map.lock().unwrap().get_mut(&id) {
+            e.conn = Some(conn);
+        }
+    }
+
+    pub fn conn(&self, id: u32) -> Result<Arc<Conn>> {
+        self.map.lock().unwrap().get(&id).and_then(|e| e.conn.clone()).ok_or_else(not_connected)
+    }
+
     pub fn remove(&self, id: u32) {
         if let Some(e) = self.map.lock().unwrap().remove(&id) {
             e.flow.close();
+            e.recorder.stop();
         }
     }
+}
+
+fn not_connected() -> Error {
+    Error::msg(tr!("Bu panelde açık bir SSH bağlantısı yok", "This pane has no open SSH connection"))
 }
 
 #[cfg(test)]
@@ -231,5 +295,18 @@ mod tests {
         p.reply(id, Some(vec![Zeroizing::new("x".into())]));
         assert_eq!(rx.await.unwrap().unwrap()[0].as_str(), "x");
         p.reply(id, None); // ikinci yanıt yok sayılır
+    }
+
+    #[test]
+    fn recorder_strips_escape_codes_across_chunks() {
+        let f = tempfile::NamedTempFile::new().unwrap();
+        let r = Recorder::default();
+        r.write(b"kayit oncesi");
+        r.start(f.reopen().unwrap());
+        r.write(b"a\x1b[3");
+        r.write(b"1mkirmizi\x1b[0m\n");
+        r.stop();
+        r.write(b"kayit sonrasi");
+        assert_eq!(std::fs::read_to_string(f.path()).unwrap(), "akirmizi\n");
     }
 }
