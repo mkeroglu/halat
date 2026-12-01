@@ -471,3 +471,100 @@ async fn sftp_stats_and_terminal_folder() {
     tokio::time::timeout(Duration::from_secs(5), worker).await.unwrap().unwrap().unwrap();
     assert!(!conn.handle().is_closed());
 }
+
+/// Parola ve tek kullanımlık kod isteyen sunucu. Gelen yanıtları kaydeder.
+struct TwoFactor {
+    /// true: parola yöntemiyle ilk adım. false: iki adım da keyboard-interactive.
+    password_first: bool,
+    step: usize,
+    seen: Arc<Mutex<Vec<String>>>,
+}
+
+impl russh::server::Handler for TwoFactor {
+    type Error = russh::Error;
+
+    async fn auth_password(
+        &mut self,
+        _: &str,
+        password: &str,
+    ) -> std::result::Result<russh::server::Auth, Self::Error> {
+        let ok = self.password_first && password == "dogru-parola";
+        if ok {
+            self.seen.lock().unwrap().push(format!("parola:{password}"));
+        }
+        let methods = russh::MethodSet::from(&[russh::MethodKind::KeyboardInteractive][..]);
+        Ok(russh::server::Auth::Reject { proceed_with_methods: Some(methods), partial_success: ok })
+    }
+
+    async fn auth_keyboard_interactive<'a>(
+        &'a mut self,
+        _: &str,
+        _: &str,
+        response: Option<russh::server::Response<'a>>,
+    ) -> std::result::Result<russh::server::Auth, Self::Error> {
+        let prompts: &[&'static str] =
+            if self.password_first { &["Verification code: "] } else { &["Password: ", "Verification code: "] };
+        if let Some(mut answers) = response {
+            let answer = answers.next().unwrap_or_default();
+            self.seen.lock().unwrap().push(format!("kbd{}:{}", self.step, String::from_utf8_lossy(&answer)));
+            self.step += 1;
+        }
+        Ok(match prompts.get(self.step) {
+            None => russh::server::Auth::Accept,
+            Some(p) => russh::server::Auth::Partial {
+                name: "".into(),
+                instructions: "".into(),
+                prompts: vec![((*p).into(), false)].into(),
+            },
+        })
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn two_factor_password_never_reaches_the_otp_prompt() {
+    for (password_first, expected) in
+        [(true, ["parola:dogru-parola", "kbd0:123456"]), (false, ["kbd0:dogru-parola", "kbd1:123456"])]
+    {
+        let lab = Lab::new();
+        let seen: Arc<Mutex<Vec<String>>> = Default::default();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let config = Arc::new(russh::server::Config {
+            keys: vec![russh::keys::load_secret_key(lab.at("host"), None).unwrap()],
+            auth_rejection_time: Duration::ZERO,
+            ..Default::default()
+        });
+        let handler = TwoFactor { password_first, step: 0, seen: seen.clone() };
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            russh::server::run_stream(config, socket, handler).await.unwrap().await
+        });
+
+        let asked: Arc<Mutex<Vec<String>>> = Default::default();
+        let (app, log) = (lab.app.clone(), asked.clone());
+        let events = Channel::new(move |body| {
+            let InvokeResponseBody::Json(text) = body else { return Ok(()) };
+            let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let Some(id) = v["promptId"].as_u64() else { return Ok(()) };
+            let label = v["fields"][0]["label"].as_str().unwrap_or("").to_owned();
+            let answer = if label.contains("Verification") { "123456" } else { "dogru-parola" };
+            log.lock().unwrap().push(label);
+            app.prompts.reply(id as u32, Some(vec![Zeroizing::new(answer.into())]));
+            Ok(())
+        });
+        let ui = lab.app.ui(events, Channel::new(|_| Ok(())));
+        let host = lab.host("2fa", port, "", serde_json::json!({"kind": "password"}));
+        let (_tx, mut rx) = mpsc::unbounded_channel();
+        let mut size = (80, 24);
+        let work = ssh::connect(&lab.app, &host, &ui, None, &mut rx, &mut size);
+        let conn = tokio::time::timeout(Duration::from_secs(15), work).await.expect("2FA takıldı").unwrap();
+        conn.expect("bağlantı kurulmalı").close().await;
+
+        assert_eq!(*seen.lock().unwrap(), expected);
+        // Parola bir kez sorulur; ikinci soru yalnızca doğrulama kodudur.
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.iter().filter(|l| l.contains("Verification")).count(), 1, "{asked:?}");
+        assert_eq!(asked.iter().filter(|l| *l == "Parola" || *l == "Password").count(), 1, "{asked:?}");
+    }
+}

@@ -134,13 +134,13 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 | Area | Testing |
 |---|---|
 | Vault, backup, file name safety, SOCKS5, settings and input logic | Unit tests on Linux and Windows for every change |
-| SSH agent, jump hosts, host key changes, all tunnel types, SFTP, server status and recording | Real OpenSSH server on Linux for every change |
+| SSH agent, jump hosts, 2FA, host key changes, all tunnel types, SFTP, server status and recording | Real OpenSSH server (2FA: test SSH server) on Linux for every change |
 | Copy, paste, `Ctrl+C`, mouse mode and broadcast | Real app on a virtual Linux display for every change |
 | `.deb` and `.AppImage` | Installed or started, then the app tests are run for every release |
 | `bw` with Vaultwarden | Tested manually on Linux |
 | Bitwarden desktop agent on Windows | Tested manually with v0.1.0 on Windows Server 2022 |
 | `oc` integration | Argument tests and a simulated `oc`. **Not tested with a real cluster** |
-| `.rpm`, macOS, and SSH server 2FA | **Not tested** |
+| `.rpm`, macOS, and `bw` login with 2FA | **Not tested** |
 
 ## Development
 

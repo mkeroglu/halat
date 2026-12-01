@@ -127,13 +127,13 @@ Açık bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 | Alan | Test |
 |---|---|
 | Kasa, yedek, dosya adı güvenliği, SOCKS5, ayar ve girdi mantığı | Her değişiklikte Linux ve Windows'ta birim test |
-| SSH agent, jump host, anahtar değişikliği, tüm tünel türleri, SFTP, sunucu durumu, kayıt | Her değişiklikte Linux'ta gerçek OpenSSH |
+| SSH agent, jump host, 2FA, anahtar değişikliği, tüm tünel türleri, SFTP, sunucu durumu, kayıt | Her değişiklikte Linux'ta gerçek OpenSSH (2FA: test SSH sunucusu) |
 | Kopyala/yapıştır, `Ctrl+C`, fare modu, yayın | Her değişiklikte sanal Linux ekranında gerçek uygulama |
 | `.deb` ve `.AppImage` | Her sürümde kurulur veya başlatılır, ardından arayüz testleri çalışır |
 | `bw` ve Vaultwarden | Linux'ta elle |
 | Windows'ta Bitwarden masaüstü agent'ı | v0.1.0 ile Windows Server 2022'de elle |
 | `oc` | Argüman testleri ve sahte `oc`. **Gerçek cluster'da denenmedi** |
-| `.rpm`, macOS ve SSH sunucusunda 2FA | **Denenmedi** |
+| `.rpm`, macOS ve 2FA ile `bw` girişi | **Denenmedi** |
 
 ## Geliştirme
 
