@@ -20,7 +20,8 @@ cleanup() {
   fi
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
   wait 2>/dev/null || true
-  rm -rf "$work"
+  # Uygulamanın alt süreçleri kapanırken dosya yazabilir; temizlik test sonucunu değiştirmesin.
+  for _ in 1 2 3 4 5; do rm -rf "$work" 2>/dev/null && break; sleep 1; done
   exit "$code"
 }
 trap cleanup EXIT
