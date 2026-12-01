@@ -236,7 +236,10 @@ async fn establish(app: &Arc<App>, host: &Host, ui: &Ui, mut forward_to: Option<
             }
         };
         ui.status(tr!("Kimlik doğrulanıyor: {name}", "Authenticating: {name}"));
-        authenticate(&mut handle, app, hop, &ui).await?;
+        if let Err(e) = authenticate(&mut handle, app, hop, &ui).await {
+            // Zincirde hatanın hangi sunucuya ait olduğu belli olsun.
+            return Err(if last > 0 { Error::msg(format!("{}: {e}", hop.name)) } else { e });
+        }
         conn.chain.push(handle);
     }
     Ok(conn)

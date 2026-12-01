@@ -1,0 +1,32 @@
+name: Bug report / Hata bildirimi
+description: Something does not work / Bir şey çalışmıyor
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not include passwords, keys, tokens, real host names or IP addresses.**
+        **Parola, anahtar, token, gerçek sunucu adı veya IP adresi paylaşma.**
+        Security issue? See SECURITY.md instead / Güvenlik açığı için SECURITY.md'ye bak.
+  - type: input
+    id: version
+    attributes:
+      label: "Halat version / sürümü"
+      placeholder: "0.3.0"
+    validations: { required: true }
+  - type: input
+    id: os
+    attributes:
+      label: "Operating system / İşletim sistemi"
+      placeholder: "Windows 11 24H2"
+    validations: { required: true }
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce / Nasıl oluşuyor?"
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected and actual result / Beklenen ve gerçekleşen"
+    validations: { required: true }

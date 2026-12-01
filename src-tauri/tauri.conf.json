@@ -29,14 +29,41 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "rpm", "appimage", "dmg"],
+    "targets": [
+      "nsis",
+      "deb",
+      "rpm",
+      "appimage",
+      "dmg"
+    ],
     "category": "DeveloperTool",
-    "shortDescription": "Bitwarden entegrasyonlu SSH terminali",
+    "shortDescription": "SSH client for Bitwarden users",
     "license": "MIT",
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
     "windows": {
-      "webviewInstallMode": { "type": "offlineInstaller" },
-      "nsis": { "installerIcon": "icons/icon.ico", "installMode": "currentUser", "languages": ["Turkish", "English"], "displayLanguageSelector": false }
+      "webviewInstallMode": {
+        "type": "offlineInstaller"
+      },
+      "nsis": {
+        "installerIcon": "icons/icon.ico",
+        "installMode": "currentUser",
+        "languages": [
+          "Turkish",
+          "English"
+        ],
+        "displayLanguageSelector": false
+      }
+    },
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY.md": "THIRD_PARTY.md",
+      "../licenses/": "licenses/"
     }
   }
 }

@@ -44,6 +44,9 @@ async function changePrefs(change: (p: Prefs) => void) {
 }
 
 const report = (e: unknown) => toast(errorText(e), "error");
+// Beklenmeyen hatalar sessizce kaybolmasın.
+window.addEventListener("error", (e) => e.error && report(e.error));
+window.addEventListener("unhandledrejection", (e) => report(e.reason));
 const tip = (label: string, a: Action) => `${label} (${pretty(keysFor(a, prefs.shortcuts))})`;
 
 // ---- Ana ekran ----
@@ -381,6 +384,8 @@ function openSettings() {
       drawShortcutHints();
       touch();
       void refreshBitwarden();
+      // Odak ayarlar düğmesinde kalırsa yazılan boşluk pencereyi yeniden açar.
+      setTimeout(() => workspace.focus(), 0);
     },
     reload: loadAll,
     hasSessions: () => workspace.hasSessions() || tunnels.activeCount() > 0,

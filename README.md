@@ -1,178 +1,158 @@
 <p align="center"><img src="assets/icon.svg" width="96" alt=""></p>
 <h1 align="center">Halat</h1>
-<p align="center">Bitwarden entegrasyonlu, offline çalışabilen, açık kaynak SSH terminali.</p>
+<p align="center">An SSH client that works with Bitwarden, needs no account and runs offline.</p>
+<p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
 
-![Halat: üç panelde aynı anda komut çalıştırma](docs/ekran.png)
+![Halat with three SSH panes, highlighted log output, a marked production host and the file panel](docs/screenshot.png)
 
-## Özellikler
+*Halat* is Turkish for the rope that moors a ship. It is built with Tauri, Rust ([russh](https://github.com/Eugeny/russh)) and [xterm.js](https://xtermjs.org).
 
-- **Sunucu kayıtları:** grup, etiket, renk ve Türkçe karakter duyarsız hızlı arama.
-- **Bölünmüş paneller:** yan yana ve alt alta, sürüklenebilir. Panel büyütme ve sekmeler var.
-- **Tüm panellere yazma:** aynı komutu sekmedeki bütün bağlı oturumlara gönderir.
-- **Bitwarden SSH Agent:** özel anahtar Bitwarden'dan çıkmaz.
-- **Bitwarden CLI (`bw`):** parola ve SSH anahtarı kayıtları. Self-hosted Bitwarden ve Vaultwarden ile çalışır.
-- **Diğer kimlik yöntemleri:** anahtar dosyası, sorulan parola, 2FA / keyboard-interactive.
-- **Yerel terminal**, terminalde arama, yeniden bağlanma.
-- Telemetri, bulut hesabı ve CDN yok. Fontlar uygulamanın içinde gelir.
+> **Beta.** Halat has not had an independent security audit. Read [Security](#security) before using it for important systems.
 
-## Kurulum
+## Features
 
-### Windows 10 / 11 / Server 2022 (x64)
+**Connections**
+- Bitwarden SSH agent, or any other SSH agent. Private keys never reach Halat.
+- Bitwarden CLI (`bw`) for password and SSH key items, including self-hosted Bitwarden and Vaultwarden.
+- Key files, password prompts and keyboard-interactive / 2FA logins.
+- Jump host chains. Each hop has its own login and host key check.
+- `~/.ssh/config` import.
+- OpenShift and Kubernetes: list nodes and pods, then open `oc debug` or `oc rsh` sessions.
 
-1. [Releases](https://github.com/mkeroglu/halat/releases/latest) sayfasını GitHub hesabınla aç.
-2. `Halat_<sürüm>_x64-setup.exe` dosyasını indirip çalıştır. Halat yalnızca senin kullanıcına kurulur.
-   Dosya WebView2'yi de içerdiği için yaklaşık 300 MB. WebView2 kurulu değilse kurulum birkaç dakika sürebilir.
+**Terminal**
+- Tabs and split panes, saved layouts, and typing in several panes at once.
+- Production hosts are clearly marked, and Halat asks before broadcasting or running snippets on them.
+- `Ctrl+C` copies when text is selected and interrupts when it is not. Optional copy on select and paste warnings.
+- 10 color schemes and a scheme editor, light and dark themes, and settings per group or host.
+- Configurable shortcuts, word highlighting, search and optional session recording.
 
-Repo indirildiyse ve [GitHub CLI](https://cli.github.com) ile giriş yapıldıysa, aşağıdaki betik indirir, SHA-256 doğrular ve kurar:
+**Tools**
+- SFTP panel with drag and drop upload, a text editor, and an option to follow the terminal's folder.
+- Local, remote and SOCKS5 port forwarding.
+- Snippets with variables such as `{{namespace}}`.
+- Optional CPU, memory and disk status for Linux servers, with nothing to install.
+
+**Privacy**
+- Encrypted vault and encrypted backups. No telemetry, cloud account or automatic update checks.
+
+<details><summary>Short demo</summary>
+
+![Opening hosts in split panes and browsing files](docs/demo.gif)
+</details>
+
+## Install
+
+Download the latest version from [Releases](https://github.com/mkeroglu/halat/releases/latest) and compare its checksum with `SHA256SUMS`.
+
+| System | File |
+|---|---|
+| Windows 10/11 x64 | `Halat_<version>_x64-small-setup.exe` (requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/), included with Windows 11) |
+| Windows x64, offline | `Halat_<version>_x64-setup.exe` (about 300 MB, includes WebView2) |
+| Debian / Ubuntu 22.04+ | `.deb` |
+| Fedora | `.rpm` (requires WebKitGTK 4.1) |
+| Other Linux, glibc 2.35+ | `.AppImage` (does not run on RHEL 9) |
+
+The Windows files are **not code-signed**, so Windows shows "Unknown publisher". Check the SHA-256 before running them:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\install-windows.ps1
+Get-FileHash .\Halat_<version>_x64-small-setup.exe -Algorithm SHA256
 ```
 
-**Air-gapped makine:** `setup.exe` dosyasını taşıyıp çalıştırman yeterli. WebView2 içindedir, internet gerekmez.
-`Halat-portable-x64.exe` kurulumsuz çalışır, ancak WebView2'nin sistemde kurulu olması gerekir (Windows 11'de vardır).
+If you have the [GitHub CLI](https://cli.github.com), `scripts/install-windows.ps1` (offline installer) and `scripts/install-linux.sh` download, verify and install Halat.
 
-> Paketler kod imzalı değil. SmartScreen uyarı verirse önce dosyayı `SHA256SUMS` ile karşılaştır,
-> sonra **Ek bilgi > Yine de çalıştır** seçeneğini kullan.
+There is no macOS package. Halat has not been tested on macOS.
 
-### Linux (x64)
+## Getting started
 
-```bash
-./scripts/install-linux.sh                 # gh ile indirir, doğrular, kurar
-./scripts/install-linux.sh ./paket.rpm     # elindeki .deb / .rpm / .AppImage dosyasını kurar
-```
+1. Create a master password. **It cannot be recovered.**
+2. Add a host, or choose **+ > Import ~/.ssh/config**.
+3. Choose how to sign in, then click the host. Check the fingerprint on the first connection.
 
-Paketler Ubuntu 22.04'te derlenir: **glibc 2.35+** ve deb/rpm için **WebKitGTK 4.1** gerekir.
-RHEL 9 (glibc 2.34) bu paketleri çalıştıramaz.
+### Bitwarden SSH agent
 
-### macOS
+1. In Bitwarden desktop, create an **SSH key** item and turn on **Settings > Enable SSH agent**.
+2. Add its public key to `~/.ssh/authorized_keys` on the server.
+3. In Halat, choose **SSH agent** and select the key. Bitwarden asks for approval according to its settings.
 
-Hazır paket yok ve macOS'ta denenmedi. Kaynaktan derlemek için aşağıya bak.
-
-## İlk kullanım
-
-1. Bir **ana parola** belirle. Sunucu listesi bu parolayla şifrelenir ve **parolanın kurtarma yolu yoktur**.
-2. `Ctrl+Shift+N` ile sunucu ekle ve kimlik yöntemini seç.
-3. Sunucuya tıkla. İlk bağlantıda parmak izini doğrula.
-
-### Bitwarden SSH Agent
-
-Bitwarden masaüstünde **Ayarlar > SSH Agent'ı etkinleştir** seçeneğini aç. Halat agent'ı şu sırayla bulur:
-
-| Platform | Adres |
-|---|---|
-| Hepsi | Ayarlar'da yazdığın adres |
-| Linux / macOS | `~/.bitwarden-ssh-agent.sock`, sonra Flatpak, Snap ve App Store yolları, sonra `$SSH_AUTH_SOCK` |
-| Windows | `\\.\pipe\openssh-ssh-agent` |
-
-Windows'ta bu adı **OpenSSH Authentication Agent** hizmeti de kullanır. Bitwarden anahtarların görünmüyorsa
-yönetici PowerShell'de hizmeti kapat, sonra Bitwarden'ı yeniden başlat:
+On Windows, Bitwarden and the OpenSSH Authentication Agent service use the same pipe. If your keys do not appear, run these commands as administrator and restart Bitwarden:
 
 ```powershell
 Stop-Service ssh-agent; Set-Service ssh-agent -StartupType Disabled
 ```
 
-### Bitwarden CLI ve Vaultwarden
+### Bitwarden CLI and Vaultwarden
 
-1. [`bw`](https://bitwarden.com/help/cli/) kur. PATH'te değilse yolunu Ayarlar'a yaz.
-2. Sol alttaki **Bitwarden**'ı aç, gerekiyorsa kendi sunucunun adresini gir ve giriş yap.
-3. Sunucu formunda **Bitwarden kaydı**'nı seçip kaydı ara.
+Install [`bw`](https://bitwarden.com/help/cli/), or set its path in **Settings > Connection**. Then click **Bitwarden** at the bottom left to sign in.
 
-- Kurum içi CA kullanıyorsan Halat'ı `NODE_EXTRA_CA_CERTS=/yol/ca.pem` ortam değişkeniyle başlat.
-- `bw` bir kez eşitlendikten sonra kasasını sunucuya ulaşamadan da açabilir. İlk giriş ve eşitleme için sunucu gerekir.
-- SSO, API anahtarı veya yeni cihaz doğrulaması için terminalde bir kez `bw login` çalıştır.
+- For a private CA, start Halat with `NODE_EXTRA_CA_CERTS=/path/ca.pem`.
+- For SSO, API keys or new device verification, run `bw login` once in a terminal.
+- After one sync, `bw` can open its local vault offline.
 
-## Kısayollar
+### OpenShift
 
-| Kısayol | İşlev |
+Halat uses your existing `oc` login and kubeconfig. `oc debug` creates a **temporary privileged pod** on the node. When you finish, type `exit` until the pod is removed. Closing the pane directly may leave the pod behind.
+
+## Shortcuts
+
+You can change these in **Settings > Shortcuts**.
+
+| Shortcut | Action |
 |---|---|
-| `Ctrl+Shift+P` | Hızlı bağlan (`Ctrl+Enter` sağa, `Ctrl+Shift+Enter` aşağı böler) |
-| `Ctrl+Shift+N` / `T` | Yeni sunucu / yerel terminal |
-| `Ctrl+Shift+D` / `E` | Sağa / aşağı böl |
-| `Alt+Oklar` | Paneller arasında geç |
-| `Ctrl+Shift+Z` / `W` | Paneli büyüt / kapat |
-| `Ctrl+Shift+B` | Tüm panellere yaz |
-| `Ctrl+Tab` | Sonraki sekme |
-| `Ctrl+Shift+C` / `V` / `F` | Kopyala / yapıştır / terminalde ara |
-| `Ctrl+Shift+S` / `L` | Kenar çubuğu / kasayı kilitle |
+| `Ctrl+Shift+P` | Quick connect |
+| `Ctrl+Shift+D` / `E` | Split right / down |
+| `Alt+Arrows` | Move between panes |
+| `Ctrl+Shift+B` | Type in all panes |
+| `Ctrl+Shift+X` | Files, snippets and tunnels |
+| `Ctrl+Shift+C` / `V` / `F` | Copy / paste / find |
+| `Ctrl+Shift+↑` / `↓` | Change font size |
+| `Ctrl+Shift+L` | Lock the vault |
 
-Sağ tık seçim varsa kopyalar, yoksa yapıştırır. Bağlantılar `Ctrl+tık` ile açılır. Ayraca çift tıklarsan paneller eşitlenir.
+In programs that use the mouse, such as tmux or vim, hold `Shift` while dragging to select text. Use `Ctrl+click` to open links.
 
-## Mimari
+## Security
 
-```
-WebView (TypeScript + xterm.js)
-   │  komutlar ↓        ↑ ham bayt kanalı
-Rust çekirdeği (Tauri)
-   ├── vault.rs    şifreli kasa (Argon2id + XChaCha20-Poly1305)
-   ├── agent.rs    SSH agent: Unix soketi / Windows named pipe
-   ├── bw.rs       bw CLI, BW_SESSION yalnızca bellekte
-   ├── ssh.rs      russh: sunucu anahtarı, kimlik doğrulama, PTY
-   ├── local.rs    yerel kabuk (portable-pty)
-   ├── session.rs  oturumlar, akış kontrolü, kullanıcıya sorulan sorular
-   └── lib.rs      Tauri komutları
-```
+See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
-| Arayüz dosyası | Görev |
+**Saved in the encrypted vault:** hosts, tunnels, snippets, settings and trusted host keys (Argon2id + XChaCha20-Poly1305). Language and theme are stored outside the vault because the lock screen needs them.
+
+**Never saved by Halat:** passwords, private keys, `BW_SESSION` and the master password. `bw` keeps its own encrypted vault. **Snippets, startup commands and session recordings can contain secrets if you put them there.** Recordings are plain text and off by default.
+
+- A changed host key blocks the connection. Unrequested forwarding channels are rejected.
+- A saved password is only sent to a password prompt, never to an OTP prompt.
+- File names from servers cannot write outside the download folder, and downloads never overwrite local files. Uploads ask before overwriting.
+- Each tunnel uses its own SSH connection, so a stalled tunnel does not freeze terminals.
+- `bw` secrets are passed through environment variables, never command-line arguments. `oc` commands do not go through a shell.
+
+**Limits**
+- Locking the vault removes its key and `BW_SESSION`, but **open SSH sessions and tunnels keep running**.
+- Malware running as your user can read process memory and environment variables. Halat cannot guarantee that every temporary copy of a secret is erased. Use the SSH agent when possible.
+- Tunnels that listen on addresses other than localhost have no authentication.
+- `Match` and `Include` in `~/.ssh/config` are not imported.
+
+## What is tested
+
+| Area | Testing |
 |---|---|
-| `src/layout.ts` | Bölme ağacı (saf fonksiyonlar, testli) |
-| `src/workspace.ts` | Sekmeler, panel yerleşimi, tüm panellere yazma |
-| `src/pane.ts` | xterm.js, oturum yaşam döngüsü, parola soruları |
-| `src/dialogs.ts` | Hızlı arama, sunucu, Bitwarden ve ayar pencereleri |
-| `src/main.ts` | Ana ekran, kilit, kısayollar |
+| Vault, backup, file name safety, SOCKS5, settings and input logic | Unit tests on Linux and Windows for every change |
+| SSH agent, jump hosts, host key changes, all tunnel types, SFTP, server status and recording | Real OpenSSH server on Linux for every change |
+| Copy, paste, `Ctrl+C`, mouse mode and broadcast | Real app on a virtual Linux display for every change |
+| `.deb` and `.AppImage` | Installed or started, then the app tests are run for every release |
+| `bw` with Vaultwarden | Tested manually on Linux |
+| Bitwarden desktop agent on Windows | Tested manually with v0.1.0 on Windows Server 2022 |
+| `oc` integration | Argument tests and a simulated `oc`. **Not tested with a real cluster** |
+| `.rpm`, macOS, and SSH server 2FA | **Not tested** |
 
-- **Paneller DOM'da taşınmaz:** bölme ağacı yalnızca koordinat üretir, bu yüzden bölerken terminal durumu korunur.
-- **Akış kontrolü:** arayüz çizdiği veriyi onaylar. Bekleyen veri 1 MB'ı aşarsa sunucudan okuma durur.
-- **Linux'ta DOM çizici kullanılır:** WebKitGTK'da WebGL, odakta olmayan panelleri güncellemeyebiliyor.
+## Development
 
-## Güvenlik
-
-**Diskte tutulanlar:** sunucu listesi, ayarlar ve güvenilen sunucu anahtarları. Hepsi tek bir şifreli dosyadadır
-(Linux'ta `~/.local/share/io.github.mkeroglu.halat/`, Windows'ta `%APPDATA%\io.github.mkeroglu.halat\`).
-
-**Halat'ın diske yazmadıkları:** parolalar, özel anahtarlar, `BW_SESSION` ve ana parola. `bw`, kendi şifreli kasasını kendi klasöründe tutar.
-
-- Sırlar komut satırı argümanı olmaz. Parola ve `BW_SESSION`, `bw` sürecine ortam değişkeniyle verilir.
-- Bitwarden'dan alınan sırlar arayüze gönderilmez. Elle yazdığın parolalar arayüzden Rust'a geçer.
-- Sunucu anahtarı değişirse bağlantı **engellenir**.
-- Kayıtlı parola yalnızca parola sorusuna yazılır, OTP sorusuna yazılmaz.
-- Kasa kilitlenince kasa anahtarı ve `BW_SESSION` bellekten silinir. **Açık SSH oturumları sürer.**
-
-**Sınırlar:**
-- Aynı kullanıcıyla çalışan zararlı bir yazılım süreç belleğini veya `bw` ortam değişkenlerini okuyabilir.
-- Tauri ve SSH kütüphanesindeki geçici kopyalar nedeniyle her sırrın bellekten anında silineceği garanti edilemez.
-- Agent kullanımında anahtar Halat'a hiç gelmez. Mümkün olduğunda bu yöntemi seç.
-- Bağımsız güvenlik denetiminden geçmedi.
-
-`HALAT_DATA_DIR` ortam değişkeni kasa klasörünü değiştirir.
-
-## Geliştirme
-
-Gerekenler: Node 22.18+, güncel Rust ve [Tauri sistem bağımlılıkları](https://v2.tauri.app/start/prerequisites/).
+You need Node 22.18+, current stable Rust, and the [Tauri system packages](https://v2.tauri.app/start/prerequisites/). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```bash
 npm ci
-npm run tauri dev                          # geliştirme
-npm test                                   # arayüz mantığı testleri
-npm run build                              # cargo, dist klasörüne ihtiyaç duyar
-(cd src-tauri && cargo test)               # Rust testleri
-npm run tauri build -- --bundles nsis      # paket: nsis | deb | rpm | appimage | dmg
+npm run tauri dev
+npm test && npm run build
+(cd src-tauri && cargo test)
 ```
 
-Sürüm çıkarmak için `package.json`, `src-tauri/Cargo.toml` ve `src-tauri/tauri.conf.json` dosyalarındaki sürümü
-güncelle, sonra `v*` etiketi gönder. GitHub Actions paketleri derler ve Release'e ekler:
+## License
 
-```bash
-git tag v0.1.1 && git push origin v0.1.1
-```
-
-## Yol haritası
-
-- SFTP ve port yönlendirme
-- Jump host (ProxyJump) ve `~/.ssh/config` içe aktarma
-- Oturum kaydı, sunucuya özel terminal teması
-- macOS paketi ve kod imzalama
-
-## Lisans
-
-[MIT](LICENSE)
+[MIT](LICENSE). Third-party components are listed in [THIRD_PARTY.md](THIRD_PARTY.md). Halat is not affiliated with Bitwarden, Red Hat or other products mentioned here.

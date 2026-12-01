@@ -14,9 +14,9 @@ if (-not $Installer) {
     }
     $dir = Join-Path $env:TEMP ("halat-" + [guid]::NewGuid())
     New-Item -ItemType Directory -Path $dir | Out-Null
-    gh release download --repo $repo --dir $dir --pattern '*-setup.exe' --pattern 'SHA256SUMS'
+    gh release download --repo $repo --dir $dir --pattern '*_x64-setup.exe' --pattern 'SHA256SUMS'
     if ($LASTEXITCODE -ne 0) { throw "Indirme basarisiz. Once 'gh auth login' calistir." }
-    $Installer = (Get-ChildItem $dir -Filter '*-setup.exe' | Select-Object -First 1).FullName
+    $Installer = (Get-ChildItem $dir -Filter '*_x64-setup.exe' | Select-Object -First 1).FullName
     $name = Split-Path $Installer -Leaf
     $line = Get-Content (Join-Path $dir 'SHA256SUMS') | Where-Object { $_.EndsWith($name) }
     if (-not $line) { throw "SHA256SUMS icinde $name yok" }

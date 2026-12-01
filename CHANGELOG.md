@@ -1,0 +1,37 @@
+# Changelog
+
+## 0.3.0
+
+**Copy and paste**
+- `Ctrl+C` copies selected text. Without a selection it interrupts the running command, as before.
+- Added a right-click menu, copy on select, optional `Ctrl+V` paste, and a hint for selecting text in programs that use the mouse.
+- Multi-line paste asks for confirmation. It always asks while broadcasting.
+
+**Appearance and settings**
+- Light, dark and system themes, 10 terminal color schemes and a scheme editor with live preview.
+- Font, line height, cursor and scrollback settings. Scheme, font and production status can be set per group or host.
+- Configurable shortcuts, word highlighting and saved layouts.
+- Turkish and English interface.
+
+**Connections and tools**
+- Jump host chains, startup commands, keepalive and `~/.ssh/config` import.
+- SFTP panel, local, remote and SOCKS5 tunnels, and snippets with variables.
+- Server status, session recording, and `oc debug` / `oc rsh` sessions.
+
+**Safety**
+- Production hosts are marked and require confirmation before broadcast or snippets.
+- Panes can be excluded from broadcast.
+- Encrypted backups and master password changes.
+- A second Halat window can no longer overwrite vault changes.
+- Unrequested SSH forwarding channels are rejected.
+- Closing several sessions or an `oc debug` session asks first.
+
+**Fixes**
+- Keys pressed in an open dialog no longer reach the button behind it.
+- Long dialogs scroll instead of extending past the screen.
+
+Vaults from 0.1 open in 0.3. **Do not go back to 0.1 after saving changes in 0.3**, because 0.1 removes the new data when it saves. Create a backup first.
+
+## 0.1.0
+
+First version: Bitwarden SSH agent and CLI, encrypted vault, host key checks, tabs, split panes and broadcast.

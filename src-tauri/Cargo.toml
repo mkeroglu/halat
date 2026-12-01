@@ -1,7 +1,7 @@
 [package]
 name = "halat"
 version = "0.3.0"
-description = "Bitwarden entegrasyonlu SSH terminali"
+description = "SSH client for Bitwarden users"
 license = "MIT"
 edition = "2021"
 rust-version = "1.85"

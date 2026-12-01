@@ -86,7 +86,7 @@ kbd { padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: 4px
 .btn.busy { cursor: progress; }
 .icon-btn { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 6px; color: var(--muted); }
 .icon-btn:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
-.icon-btn.on { background: var(--rope); color: var(--on-rope); }
+.icon-btn.on, .icon-btn.on:hover:not(:disabled) { background: var(--rope); color: var(--on-rope); }
 
 input, select { width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 7px; background: var(--bg-1); }
 input::placeholder { color: var(--placeholder); }
@@ -201,8 +201,10 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--r
 .lock-card > .muted { margin-bottom: 22px; }
 
 /* Pencereler */
-.backdrop { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; padding: 24px; background: var(--shade); }
+/* minmax(0, 1fr): uzun pencere ekrandan taşmasın, kendi içinde kaysın. */
+.backdrop { position: fixed; inset: 0; z-index: 40; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; padding: 24px; background: var(--shade); }
 .modal { display: flex; flex-direction: column; width: min(460px, 100%); max-height: 100%; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--bg-2); box-shadow: 0 24px 64px rgb(0 0 0 / .5); }
+.modal:focus { outline: none; }
 .modal.wide { width: min(620px, 100%); }
 .modal > header { display: flex; align-items: center; justify-content: space-between; padding: 14px 14px 6px 20px; }
 .modal h2 { font-size: 16px; font-weight: 600; }
@@ -277,7 +279,7 @@ summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
 .recording .icon { width: 12px; height: 12px; fill: currentColor; }
 .pane-stats { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @container (max-width: 620px) { .pane-stats { display: none; } }
-@container (max-width: 360px) { .pane-sub { display: none; } }
+@container (max-width: 480px) { .pane-sub { display: none; } }
 .mute-btn { display: none; }
 .tab-view.broadcast .mute-btn { display: grid; }
 .tab-view.broadcast .pane.muted-pane::after { border: 1px solid var(--line-strong); }
@@ -342,3 +344,5 @@ summary { padding: 12px 0; cursor: pointer; font-weight: 600; }
 .key-btn { padding: 4px 6px; border-radius: 6px; }
 .key-btn:hover { background: var(--bg-3); }
 .lock-lang { margin-top: 18px; }
+/* "=>" ve "!=" gibi karakterler ayrı kalsın; hücre hizası ve okunurluk bozulmasın. */
+.xterm, .term-preview, .editor, .preview { font-variant-ligatures: none; }

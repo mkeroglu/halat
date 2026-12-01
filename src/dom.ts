@@ -171,7 +171,7 @@ export function modal(title: string, cls = "", onClose?: () => void): Modal {
   };
   const box = h(
     "div",
-    { class: `modal ${cls}`, role: "dialog", "aria-modal": "true", "aria-label": title },
+    { class: `modal ${cls}`, role: "dialog", "aria-modal": "true", "aria-label": title, tabindex: "-1" },
     h("header", {}, h("h2", {}, title), iconButton("close", L("Kapat", "Close"), close)),
     body,
   );
@@ -179,6 +179,8 @@ export function modal(title: string, cls = "", onClose?: () => void): Modal {
   openModals.add(close);
   window.addEventListener("keydown", onKey, true);
   document.body.append(back);
+  // Odak arkadaki düğmede kalırsa Enter veya boşluk aynı pencereyi üst üste açar.
+  box.focus();
   return { body, close };
 }
 
@@ -314,9 +316,9 @@ function trapFocus(e: KeyboardEvent, box: HTMLElement) {
   );
   const first = items[0];
   const last = items[items.length - 1];
-  if (!box.contains(document.activeElement)) {
+  if (!box.contains(document.activeElement) || document.activeElement === box) {
     e.preventDefault();
-    first?.focus();
+    (e.shiftKey ? last : first)?.focus();
     return;
   }
   if (e.shiftKey && document.activeElement === first) {

@@ -179,7 +179,7 @@ export class Pane {
       cursorBlink: e.cursorBlink,
       scrollback: e.scrollback,
       // Düşük kontrastlı şemalarda da okunabilir kalsın.
-      minimumContrastRatio: 1.5,
+      minimumContrastRatio: 2.5,
     });
     this.body.style.background = scheme.background;
     this.el.classList.toggle("production", e.production);
