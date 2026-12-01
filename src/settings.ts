@@ -346,8 +346,8 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
       h("section", { class: "card" },
         h("h3", {}, L("Şifreli yedek al", "Create encrypted backup")),
         h("p", { class: "hint" }, L(
-          "Sunucular, tüneller, güvenilen anahtarlar ve arayüz ayarları. Parola veya özel anahtar içermez.",
-          "Hosts, tunnels, trusted keys and app preferences. Contains no passwords or private keys.",
+          "Sunucular, tüneller, güvenilen anahtarlar, ayarlar ve snippet'ler. Bağlantı parolaları ve özel anahtarlar kaydedilmez; snippet ve başlangıç komutlarına yazdıkların yedeğe girer.",
+          "Hosts, tunnels, trusted keys, settings and snippets. Connection passwords and private keys are never saved, but anything you typed in snippets or startup commands is included.",
         )),
         form(L("Yedek al", "Create backup"), [
           field(L("Yedek parolası", "Backup password"), backup, L("En az 10 karakter. Unutursan yedek açılamaz.", "At least 10 characters. Without it the backup cannot be opened.")),
