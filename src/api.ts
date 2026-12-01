@@ -1,5 +1,6 @@
 // Rust komutlarının tipli karşılıkları. Sırlar bu katmandan geriye dönmez.
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { Overrides } from "./prefs";
 
 export type Auth =
   | { kind: "agent"; fingerprint?: string | null }
@@ -17,13 +18,72 @@ export interface Host {
   tags: string[];
   color: string;
   auth: Auth;
+  /** Önce bağlanılacak sunucunun kimliği; boşsa doğrudan bağlanılır. */
+  jumpHost: string;
+  startup: string;
+  keepaliveSecs: number | null;
+  overrides: Overrides | null;
+}
+
+export interface Tunnel {
+  id: string;
+  name: string;
+  hostId: string;
+  kind: "local" | "remote" | "dynamic";
+  bindAddress: string;
+  bindPort: number;
+  targetHost: string;
+  targetPort: number;
+}
+
+export interface RemoteEntry {
+  name: string;
+  dir: boolean;
+  link: boolean;
+  size: number;
+  modified: number;
+  mode: number;
+}
+
+export type TransferEvent =
+  | { type: "update"; file: string; done: number; total: number }
+  | { type: "done" }
+  | { type: "failed"; error: string };
+
+export interface Stats {
+  supported: boolean;
+  cpu: number | null;
+  memTotal: number;
+  memUsed: number;
+  diskTotal: number;
+  diskUsed: number;
+  load: number;
+}
+
+export type OcTarget =
+  | { op: "debug"; context: string; node: string }
+  | { op: "rsh"; context: string; namespace: string; pod: string; container: string };
+
+export interface Pod { name: string; phase: string; containers: string[] }
+
+export interface SshConfigEntry {
+  alias: string;
+  address: string;
+  port: number;
+  user: string;
+  identityFile: string;
+  proxyJump: string;
 }
 
 export interface Settings {
   agentSocket: string;
   bwPath: string;
+  /** v0.1 alanı, yalnızca eski kasadan okumak için */
   fontSize: number;
   autoLockMinutes: number;
+  keepaliveSecs: number;
+  ocPath: string;
+  logDir: string;
 }
 
 export interface AgentStatus {
@@ -56,21 +116,76 @@ export type SessionEvent =
   | { type: "hostKey"; promptId: number; address: string; algorithm: string; fingerprint: string }
   | { type: "prompt"; promptId: number; title: string; fields: PromptField[] };
 
-export type Target = { kind: "local" } | { kind: "ssh"; host: Host };
+export type Target =
+  | { kind: "local" }
+  | { kind: "ssh"; host: Host }
+  | { kind: "oc"; oc: OcTarget };
+
+function channel<T>(onMessage: (v: T) => void): Channel<T> {
+  const c = new Channel<T>();
+  c.onmessage = onMessage;
+  return c;
+}
 
 export const api = {
+  setLanguage: (lang: string) => invoke<void>("language_set", { lang }),
   vaultStatus: () => invoke<{ exists: boolean; unlocked: boolean }>("vault_status"),
   vaultCreate: (password: string) => invoke<void>("vault_create", { password }),
   vaultUnlock: (password: string) => invoke<void>("vault_unlock", { password }),
   vaultLock: () => invoke<void>("vault_lock"),
+  changePassword: (current: string, next: string) =>
+    invoke<void>("vault_change_password", { current, next }),
+  /** Kullanıcı dosya seçmekten vazgeçerse false / null döner. */
+  exportBackup: (password: string) => invoke<boolean>("backup_export", { password }),
+  importBackup: (password: string, replacePrefs: boolean) =>
+    invoke<{ hosts: number; tunnels: number } | null>("backup_import", { password, replacePrefs }),
 
   hosts: () => invoke<Host[]>("hosts_list"),
   saveHost: (host: Host) => invoke<Host>("host_save", { host }),
+  importHosts: (hosts: Host[]) => invoke<number>("hosts_import", { hosts }),
+  sshConfig: () => invoke<{ entries: SshConfigEntry[]; skipped: number }>("ssh_config_read"),
   deleteHost: (id: string) => invoke<void>("host_delete", { id }),
   forgetKnownHost: (address: string, port: number) =>
     invoke<boolean>("known_host_forget", { address, port }),
   settings: () => invoke<Settings>("settings_get"),
   saveSettings: (settings: Settings) => invoke<void>("settings_save", { settings }),
+  prefs: () => invoke<unknown>("prefs_get"),
+  savePrefs: (prefs: unknown) => invoke<void>("prefs_save", { prefs }),
+
+  tunnels: () => invoke<Tunnel[]>("tunnels_list"),
+  saveTunnel: (tunnel: Tunnel) => invoke<void>("tunnel_save", { tunnel }),
+  deleteTunnel: (id: string) => invoke<void>("tunnel_delete", { id }),
+  openTunnel: (id: string, onEvent: (e: SessionEvent) => void) =>
+    invoke<number>("tunnel_open", { id, events: channel(onEvent), data: channel(() => {}) }),
+
+  sftpList: (id: number, path: string) =>
+    invoke<{ path: string; entries: RemoteEntry[] }>("sftp_list", { id, path }),
+  sftpCwd: (id: number) => invoke<string>("sftp_cwd", { id }),
+  sftpMkdir: (id: number, path: string) => invoke<void>("sftp_mkdir", { id, path }),
+  sftpRename: (id: number, from: string, to: string) => invoke<void>("sftp_rename", { id, from, to }),
+  sftpDelete: (id: number, path: string) => invoke<void>("sftp_delete", { id, path }),
+  sftpRead: (id: number, path: string) =>
+    invoke<{ text: string; modified: number }>("sftp_read_text", { id, path }),
+  sftpWrite: (id: number, path: string, text: string, modified: number) =>
+    invoke<number>("sftp_write_text", { id, path, text, modified }),
+  sftpDownload: (id: number, job: number, paths: string[], dest: string, on: (e: TransferEvent) => void) =>
+    invoke<void>("sftp_download", { id, job, paths, dest, out: channel(on) }),
+  sftpUpload: (id: number, job: number, locals: string[], dest: string, on: (e: TransferEvent) => void) =>
+    invoke<void>("sftp_upload", { id, job, locals, dest, out: channel(on) }),
+  cancelTransfer: (job: number) => invoke<void>("transfer_cancel", { job }),
+  pickFolder: () => invoke<string | null>("pick_folder"),
+  pickFiles: () => invoke<string[]>("pick_files"),
+
+  startStats: (id: number, on: (s: Stats) => void) =>
+    invoke<void>("stats_start", { id, out: channel(on) }),
+  stopStats: (id: number) => invoke<void>("stats_stop", { id }),
+  startRecording: (id: number, label: string) => invoke<string>("record_start", { id, label }),
+  stopRecording: (id: number) => invoke<void>("record_stop", { id }),
+
+  ocContexts: () => invoke<{ current: string; all: string[] }>("oc_contexts"),
+  ocNodes: (context: string) => invoke<string[]>("oc_nodes", { context }),
+  ocNamespaces: (context: string) => invoke<string[]>("oc_namespaces", { context }),
+  ocPods: (context: string, namespace: string) => invoke<Pod[]>("oc_pods", { context, namespace }),
 
   agentStatus: () => invoke<AgentStatus>("agent_status"),
   bwStatus: () => invoke<BwStatus>("bw_status"),
@@ -90,13 +205,11 @@ export const api = {
     onEvent: (e: SessionEvent) => void,
     onData: (d: Uint8Array) => void,
   ): Promise<number> {
-    const events = new Channel<SessionEvent>();
-    events.onmessage = onEvent;
-    const data = new Channel<ArrayBuffer>();
-    data.onmessage = (b) => onData(new Uint8Array(b));
+    const events = channel(onEvent);
+    const data = channel<ArrayBuffer>((b) => onData(new Uint8Array(b)));
     return target.kind === "ssh"
       ? invoke("ssh_open", { hostId: target.host.id, cols, rows, events, data })
-      : invoke("local_open", { cols, rows, events, data });
+      : invoke("local_open", { oc: target.kind === "oc" ? target.oc : null, cols, rows, events, data });
   },
   write: (id: number, data: string) => invoke<void>("session_write", { id, data }),
   resize: (id: number, cols: number, rows: number) =>

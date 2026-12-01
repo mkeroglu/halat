@@ -1,40 +1,57 @@
 import type { ITheme } from "@xterm/xterm";
+import { L } from "./i18n";
+import { ANSI_NAMES, type Scheme } from "./schemes";
 
-export const TERMINAL_FONT = '"JetBrains Mono", "Cascadia Mono", "DejaVu Sans Mono", monospace';
+export type UiTheme = "dark" | "light" | "system";
 
-export const terminalTheme: ITheme = {
-  background: "#0b1118",
-  foreground: "#d5dee7",
-  cursor: "#e6b469",
-  cursorAccent: "#0b1118",
-  selectionBackground: "#31506e",
-  black: "#1c2733",
-  red: "#ee6f6a",
-  green: "#7cc98f",
-  yellow: "#e6b469",
-  blue: "#67a5ee",
-  magenta: "#b594ee",
-  cyan: "#5cc0c7",
-  white: "#c3cfda",
-  brightBlack: "#6b7d90",
-  brightRed: "#ff918b",
-  brightGreen: "#9be0aa",
-  brightYellow: "#f5cd8d",
-  brightBlue: "#8fc0fb",
-  brightMagenta: "#cfb5fb",
-  brightCyan: "#86dde2",
-  brightWhite: "#f3f7fa",
-};
+const media = matchMedia("(prefers-color-scheme: dark)");
+const listeners = new Set<() => void>();
+
+// Arayüz teması kilit ekranında da gerekir, gizli değildir.
+export function uiTheme(): UiTheme {
+  const t = localStorage.getItem("halat.theme");
+  return t === "light" || t === "system" ? t : "dark";
+}
+
+export function isDark(): boolean {
+  const t = uiTheme();
+  return t === "system" ? media.matches : t === "dark";
+}
+
+export function applyUiTheme(next?: UiTheme) {
+  if (next) localStorage.setItem("halat.theme", next);
+  document.documentElement.dataset.theme = isDark() ? "dark" : "light";
+  for (const l of listeners) l();
+}
+
+/** Koyu/açık değişince çağrılır ("auto" şema kullanan terminaller için). */
+export function onThemeChange(f: () => void) {
+  listeners.add(f);
+}
+
+media.addEventListener("change", () => applyUiTheme());
+
+export function toXterm(s: Scheme): ITheme {
+  const theme: ITheme = {
+    background: s.background,
+    foreground: s.foreground,
+    cursor: s.cursor,
+    cursorAccent: s.background,
+    selectionBackground: s.selection,
+  };
+  ANSI_NAMES.forEach((name, i) => (theme[name] = s.ansi[i]));
+  return theme;
+}
 
 /** Sunucu renkleri. Ör. üretim için kırmızı, test için yeşil. */
 export const COLORS: Record<string, { label: string; value: string }> = {
-  "": { label: "Yok", value: "#6b7d90" },
-  red: { label: "Kırmızı", value: "#ee6f6a" },
-  amber: { label: "Sarı", value: "#e6b469" },
-  green: { label: "Yeşil", value: "#7cc98f" },
-  teal: { label: "Turkuaz", value: "#5cc0c7" },
-  blue: { label: "Mavi", value: "#67a5ee" },
-  violet: { label: "Mor", value: "#b594ee" },
+  "": { label: L("Yok", "None"), value: "#6b7d90" },
+  red: { label: L("Kırmızı", "Red"), value: "#ee6f6a" },
+  amber: { label: L("Sarı", "Amber"), value: "#e6b469" },
+  green: { label: L("Yeşil", "Green"), value: "#7cc98f" },
+  teal: { label: L("Turkuaz", "Teal"), value: "#5cc0c7" },
+  blue: { label: L("Mavi", "Blue"), value: "#67a5ee" },
+  violet: { label: L("Mor", "Violet"), value: "#b594ee" },
 };
 
-export const hostColor = (name: string) => (COLORS[name] ?? COLORS[""]).value;
+export const hostColor = (name: string) => (Object.hasOwn(COLORS, name) ? COLORS[name] : COLORS[""]).value;

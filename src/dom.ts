@@ -1,3 +1,5 @@
+import { L } from "./i18n";
+
 type Child = globalThis.Node | string | null | undefined | false;
 type Props = Record<string, unknown>;
 
@@ -44,6 +46,24 @@ const ICONS = {
   chevron: "M6 4l4 4-4 4",
   refresh: "M13 8a5 5 0 1 1-1.5-3.6M13 2v3h-3",
   sidebar: "M2 3h12v10H2zM6 3v10",
+  tools: "M2 3h12v10H2zM10 3v10",
+  folder: "M2 12.5v-9h4l1.5 2H14v7z",
+  file: "M4 2h5l3 3v9H4zM9 2v3h3",
+  up: "M8 13V3M4 7l4-4 4 4",
+  home: "M2.5 8 8 3l5.5 5M4 7v6.5h8V7",
+  download: "M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10",
+  upload: "M8 10.5v-8M4.5 6 8 2.5 11.5 6M3 13.5h10",
+  play: "M5 3l8 5-8 5z",
+  stop: "M4 4h8v8H4z",
+  record: "M8 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z",
+  snippet: "M5.5 4 2 8l3.5 4M10.5 4 14 8l-3.5 4",
+  tunnel: "M2 13V8a6 6 0 0 1 12 0v5M5.5 13V8a2.5 2.5 0 0 1 5 0v5",
+  cluster: "M8 1.8 13.5 5v6L8 14.2 2.5 11V5zM2.5 5 8 8l5.5-3M8 8v6",
+  layout: "M2 3h12v10H2zM7 3v10M7 8h7",
+  trash: "M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5 5 13.5h6l.5-9",
+  target: "M8 13A5 5 0 1 0 8 3a5 5 0 0 0 0 10ZM8 1v4M8 11v4M1 8h4M11 8h4",
+  mute: "M3 3l10 10M5.5 10.5a3.5 3.5 0 0 1-.6-4M8 4.5a3.5 3.5 0 0 1 3.1 5",
+  more: "M3.5 8h.01M8 8h.01M12.5 8h.01",
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -120,21 +140,30 @@ export async function busy(btn: HTMLButtonElement, fn: () => Promise<void>, onEr
 
 export interface Modal { body: HTMLElement; close: () => void }
 
+const openModals = new Set<() => void>();
+
+/** Kilitlemede kullanılır. onClose da çalışır, bekleyen sorular iptal edilir. */
+export function closeModals() {
+  closeMenu();
+  for (const close of [...openModals]) close();
+}
+
 export function modal(title: string, cls = "", onClose?: () => void): Modal {
+  closeMenu();
   const previous = document.activeElement as HTMLElement | null;
   const body = h("div", { class: "modal-body" });
   const close = () => {
-    if (!back.isConnected) return;
+    if (!openModals.delete(close)) return;
     back.remove();
     window.removeEventListener("keydown", onKey, true);
     onClose?.();
-    if (!document.querySelector(".backdrop")) previous?.focus();
+    if (!openModals.size) previous?.focus();
   };
   // Dinleyici window'da: içerik yenilenip odak kaybolsa da Esc ve Tab çalışır.
   const onKey = (e: KeyboardEvent) => {
-    if (!back.isConnected) {
-      window.removeEventListener("keydown", onKey, true);
-    } else if (e.key === "Escape") {
+    // Üst üste pencerelerde yalnızca en üstteki yanıt verir.
+    if ([...openModals].pop() !== close || menu) return;
+    if (e.key === "Escape") {
       e.preventDefault();
       e.stopPropagation();
       close();
@@ -143,17 +172,144 @@ export function modal(title: string, cls = "", onClose?: () => void): Modal {
   const box = h(
     "div",
     { class: `modal ${cls}`, role: "dialog", "aria-modal": "true", "aria-label": title },
-    h("header", {}, h("h2", {}, title), iconButton("close", "Kapat", close)),
+    h("header", {}, h("h2", {}, title), iconButton("close", L("Kapat", "Close"), close)),
     body,
   );
   const back = h("div", { class: "backdrop", onmousedown: (e: MouseEvent) => e.target === back && close() }, box);
+  openModals.add(close);
   window.addEventListener("keydown", onKey, true);
   document.body.append(back);
   return { body, close };
 }
 
+/** Evet/hayır sorusu. Pencere kapatılırsa false döner. */
+export function ask(title: string, text: string, ok: string, detail?: string, danger = false): Promise<boolean> {
+  return new Promise((resolve) => {
+    let result = false;
+    const { body, close } = modal(title, "", () => resolve(result));
+    const yes = h("button", {
+      class: `btn ${danger ? "danger" : "primary"}`,
+      type: "button",
+      onclick: () => {
+        result = true;
+        close();
+      },
+    }, ok);
+    const no = h("button", { class: "btn", type: "button", onclick: close }, L("Vazgeç", "Cancel"));
+    fill(
+      body,
+      h("p", {}, text),
+      detail !== undefined && h("pre", { class: "preview" }, detail),
+      h("div", { class: "row end gap-top" }, no, yes),
+    );
+    // Tehlikeli işlemde Enter yanlışlıkla onaylamasın.
+    (danger ? no : yes).focus();
+  });
+}
+
+/** Tek satır metin sorar. Vazgeçilirse null döner. */
+export function askText(title: string, label: string, value = "", ok = L("Kaydet", "Save")): Promise<string | null> {
+  return new Promise((resolve) => {
+    let result: string | null = null;
+    const { body, close } = modal(title, "", () => resolve(result));
+    const input = h("input", { type: "text", value, required: true, spellcheck: "false", autocomplete: "off" });
+    body.append(
+      h(
+        "form",
+        {
+          onsubmit: (e: Event) => {
+            e.preventDefault();
+            if (!input.value.trim()) return;
+            result = input.value.trim();
+            close();
+          },
+        },
+        field(label, input),
+        h("div", { class: "row end" }, h("button", { class: "btn primary", type: "submit" }, ok)),
+      ),
+    );
+    input.select();
+  });
+}
+
+// ---- Açılır menü ----
+
+export type MenuItem =
+  | { label: string; icon?: IconName; hint?: string; disabled?: boolean; danger?: boolean; run: () => void }
+  | "separator";
+
+let menu: HTMLElement | null = null;
+let menuCleanup: (() => void) | null = null;
+
+export function closeMenu() {
+  menuCleanup?.();
+}
+
+export function popupMenu(x: number, y: number, items: MenuItem[]) {
+  closeMenu();
+  const previous = document.activeElement as HTMLElement | null;
+  const el = h(
+    "div",
+    { class: "menu", role: "menu" },
+    ...items.map((it) =>
+      it === "separator"
+        ? h("hr")
+        : h(
+            "button",
+            {
+              type: "button",
+              role: "menuitem",
+              class: it.danger ? "danger" : undefined,
+              disabled: it.disabled,
+              onclick: () => {
+                closeMenu();
+                it.run();
+              },
+            },
+            it.icon ? icon(it.icon) : h("span", { class: "icon" }),
+            h("span", {}, it.label),
+            it.hint && h("kbd", {}, it.hint),
+          ),
+    ),
+  );
+  const outside = (e: Event) => !el.contains(e.target as globalThis.Node) && closeMenu();
+  const onKey = (e: KeyboardEvent) => {
+    e.stopPropagation();
+    const buttons = [...el.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "Escape" || e.key === "Tab") closeMenu();
+    else if (e.key === "ArrowDown") buttons[(i + 1) % buttons.length]?.focus();
+    else if (e.key === "ArrowUp") buttons[(i - 1 + buttons.length) % buttons.length]?.focus();
+    else return;
+    e.preventDefault();
+  };
+  menuCleanup = () => {
+    menu = menuCleanup = null;
+    el.remove();
+    window.removeEventListener("mousedown", outside, true);
+    window.removeEventListener("keydown", onKey, true);
+    window.removeEventListener("blur", closeMenu);
+    previous?.focus();
+  };
+  menu = el;
+  document.body.append(el);
+  const box = el.getBoundingClientRect();
+  el.style.left = `${Math.max(4, Math.min(x, innerWidth - box.width - 4))}px`;
+  el.style.top = `${Math.max(4, Math.min(y, innerHeight - box.height - 4))}px`;
+  el.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+  window.addEventListener("mousedown", outside, true);
+  window.addEventListener("keydown", onKey, true);
+  window.addEventListener("blur", closeMenu);
+}
+
+/** Menüyü bir düğmenin altında açar. */
+export function menuUnder(e: Event, items: MenuItem[]) {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  popupMenu(r.left, r.bottom + 4, items);
+}
+
 function trapFocus(e: KeyboardEvent, box: HTMLElement) {
-  const items = [...box.querySelectorAll<HTMLElement>("button, input, select")].filter(
+  const items = [...box.querySelectorAll<HTMLElement>("button, input, select, textarea, summary")].filter(
     (el) => !el.hasAttribute("disabled") && el.offsetParent,
   );
   const first = items[0];
@@ -170,6 +326,48 @@ function trapFocus(e: KeyboardEvent, box: HTMLElement) {
     e.preventDefault();
     first?.focus();
   }
+}
+
+export function check(label: string, checked: boolean, hint?: string) {
+  const input = h("input", { type: "checkbox" });
+  input.checked = checked;
+  const el = h("label", { class: "check" }, input, h("span", {}, label, hint && h("small", {}, hint)));
+  return { el, input };
+}
+
+export function select(options: [value: string, label: string][], value: string, props: Props = {}) {
+  const el = h("select", props, ...options.map(([v, label]) => h("option", { value: v }, label)));
+  el.value = options.some(([v]) => v === value) ? value : (options[0]?.[0] ?? "");
+  return el;
+}
+
+/** Düğmeler yeniden çizildikten sonra klavye odağını seçili olana verir. */
+export function refocus(group: HTMLElement) {
+  group.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+}
+
+export function segments<T extends string>(label: string, options: [T, string][], value: T, on: (v: T) => void) {
+  const el = h("div", { class: "segments", role: "radiogroup", "aria-label": label });
+  el.style.gridTemplateColumns = `repeat(${options.length}, 1fr)`;
+  const draw = () =>
+    el.replaceChildren(
+      ...options.map(([v, text]) =>
+        h("button", {
+          type: "button",
+          role: "radio",
+          "aria-checked": String(v === value),
+          onclick: () => {
+            if (v === value) return;
+            value = v;
+            draw();
+            refocus(el);
+            on(v);
+          },
+        }, text),
+      ),
+    );
+  draw();
+  return el;
 }
 
 export function field(label: string, control: HTMLElement, hint?: string) {

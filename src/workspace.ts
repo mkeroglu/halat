@@ -1,11 +1,14 @@
-import type { Target } from "./api";
-import { h, icon, iconButton } from "./dom";
+import type { Host, Target } from "./api";
+import { ask, h, icon, iconButton, toast } from "./dom";
+import { L } from "./i18n";
 import { isTerminalReport } from "./input";
+import type { Action } from "./keys";
 import {
   clampRatio, compute, leaf, leaves, neighbor, removeLeaf, splitLeaf,
   type Dir, type Node, type Rect, type Side,
 } from "./layout";
 import { Pane, type PaneHooks } from "./pane";
+import type { Layout, Prefs, SavedNode } from "./prefs";
 
 interface Tab {
   el: HTMLElement;
@@ -17,8 +20,11 @@ interface Tab {
 }
 
 export interface WorkspaceHooks {
+  prefs(): Prefs;
   /** Bölünecek panel için ne açılacağını sorar. */
   pick(then: (t: Target) => void): void;
+  /** Panel düğme ve menülerinden gelen işlemler */
+  action(a: Action): void;
   changed(): void;
   shortcut(e: KeyboardEvent): boolean;
 }
@@ -26,13 +32,10 @@ export interface WorkspaceHooks {
 export class Workspace {
   readonly tabbar = h("div", { class: "tabs", role: "tablist" });
   readonly el = h("main", { class: "stage" });
-  fontSize = 14;
   private tabs: Tab[] = [];
   private current: Tab | null = null;
-  private empty: HTMLElement;
 
-  constructor(private hooks: WorkspaceHooks, empty: HTMLElement) {
-    this.empty = empty;
+  constructor(private hooks: WorkspaceHooks, private empty: HTMLElement) {
     this.el.append(empty);
     new ResizeObserver(() => this.layout()).observe(this.el);
   }
@@ -45,32 +48,67 @@ export class Workspace {
     return this.current !== null;
   }
 
+  get activePane(): Pane | null {
+    return this.current?.panes.get(this.current.active) ?? null;
+  }
+
+  /** Etkin sekmedeki bağlı paneller */
+  get connectedPanes(): Pane[] {
+    return [...(this.current?.panes.values() ?? [])].filter((p) => p.state === "connected");
+  }
+
+  private get all(): Pane[] {
+    return this.tabs.flatMap((t) => [...t.panes.values()]);
+  }
+
+  hasSessions() {
+    return this.all.some((p) => p.state !== "closed");
+  }
+
   /** Sunucu kimliği -> bağlı oturum sayısı */
   live(): Map<string, number> {
     const out = new Map<string, number>();
-    for (const t of this.tabs)
-      for (const p of t.panes.values())
-        if (p.target.kind === "ssh" && p.state === "connected")
-          out.set(p.target.host.id, (out.get(p.target.host.id) ?? 0) + 1);
+    for (const p of this.all)
+      if (p.target.kind === "ssh" && p.state === "connected")
+        out.set(p.target.host.id, (out.get(p.target.host.id) ?? 0) + 1);
     return out;
+  }
+
+  /** Sunucu kaydı değişince açık panellerin renk, ad ve ayarları yeni kayıttan okunur. */
+  updateHosts(hosts: Host[]) {
+    for (const p of this.all) {
+      if (p.target.kind !== "ssh") continue;
+      const id = p.target.host.id;
+      const host = hosts.find((x) => x.id === id);
+      if (host) Object.assign(p.target.host, host);
+    }
+    this.applyPrefs();
+  }
+
+  applyPrefs() {
+    for (const p of this.all) p.applyPrefs();
   }
 
   openTab(target: Target) {
     const pane = this.createPane(target);
+    this.addTab(leaf(pane.id), [pane]);
+    pane.focus();
+  }
+
+  private addTab(tree: Node, panes: Pane[]) {
     const tab: Tab = {
       el: h("div", { class: "tab-view" }),
-      tree: leaf(pane.id),
-      panes: new Map([[pane.id, pane]]),
-      active: pane.id,
+      tree,
+      panes: new Map(panes.map((p) => [p.id, p])),
+      active: panes[0].id,
       zoomed: false,
       broadcast: false,
     };
     this.tabs.push(tab);
     this.el.append(tab.el);
-    tab.el.append(pane.el);
+    tab.el.append(...panes.map((p) => p.el));
     this.select(tab);
-    pane.mount();
-    pane.focus();
+    for (const p of panes) p.mount();
   }
 
   /** Etkin panelin yanına açar; açık sekme yoksa yeni sekme oluşturur. */
@@ -83,6 +121,10 @@ export class Workspace {
     tab.panes.set(pane.id, pane);
     tab.el.append(pane.el);
     tab.active = pane.id;
+    if (tab.broadcast && pane.production) {
+      tab.broadcast = false;
+      toast(L("Üretim sunucusu eklendiği için yayın kapatıldı", "Broadcast was turned off because a production host was added"));
+    }
     this.select(tab);
     pane.mount();
     pane.focus();
@@ -93,31 +135,83 @@ export class Workspace {
     this.hooks.pick((t) => this.openSplit(t, dir, from));
   }
 
+  // ---- Kayıtlı düzenler ----
+
+  snapshot(): SavedNode[] {
+    const save = (tab: Tab, n: Node): SavedNode | null => {
+      if (n.t === "split") {
+        const a = save(tab, n.a);
+        const b = save(tab, n.b);
+        return a && b ? { t: "split", dir: n.dir, ratio: n.ratio, a, b } : (a ?? b);
+      }
+      const target = tab.panes.get(n.id)?.target;
+      if (target?.kind === "ssh") return { t: "leaf", target: { kind: "ssh", hostId: target.host.id } };
+      // Pod ve node oturumları geçicidir, kaydedilmez.
+      return target?.kind === "local" ? { t: "leaf", target: { kind: "local" } } : null;
+    };
+    return this.tabs.map((t) => save(t, t.tree)).filter((n) => n !== null);
+  }
+
+  restore(layout: Layout, hosts: Host[]) {
+    let missing = 0;
+    for (const saved of layout.tabs) {
+      const panes: Pane[] = [];
+      const build = (n: SavedNode): Node | null => {
+        if (n.t === "split") {
+          const a = build(n.a);
+          const b = build(n.b);
+          return a && b ? { t: "split", dir: n.dir, ratio: n.ratio, a, b } : (a ?? b);
+        }
+        const saved = n.target;
+        const host = saved.kind === "ssh" ? hosts.find((x) => x.id === saved.hostId) : undefined;
+        if (saved.kind === "ssh" && !host) {
+          missing++;
+          return null;
+        }
+        const pane = this.createPane(host ? { kind: "ssh", host } : { kind: "local" });
+        panes.push(pane);
+        return leaf(pane.id);
+      };
+      const tree = build(saved);
+      if (tree) this.addTab(tree, panes);
+    }
+    if (missing) toast(L(`${missing} sunucu silindiği için açılmadı`, `${missing} deleted host(s) were skipped`));
+    this.focus();
+  }
+
   private createPane(target: Target): Pane {
     const hooks: PaneHooks = {
+      prefs: this.hooks.prefs,
       focus: (p) => this.activate(p),
       input: (p, d) => this.input(p, d),
-      close: (p) => this.closePane(p),
-      split: (p, dir) => this.split(dir, p),
-      zoom: (p) => {
+      targets: (p) => this.targets(p),
+      action: (a, p) => {
         this.activate(p);
-        this.toggleZoom();
+        if (a === "closePane") void this.closePane(p);
+        else this.hooks.action(a);
       },
       changed: () => this.refresh(),
       shortcut: this.hooks.shortcut,
     };
-    return new Pane(target, this.fontSize, hooks);
+    // Aynı sunucunun panelleri kaydı paylaşmasın.
+    return new Pane(target.kind === "ssh" ? { kind: "ssh", host: { ...target.host } } : target, hooks);
   }
 
   private tabOf(p: Pane) {
     return this.tabs.find((t) => t.panes.has(p.id));
   }
 
-  private input(from: Pane, data: string) {
+  private targets(from: Pane): Pane[] {
     const tab = this.tabOf(from);
+    // Yayın dışı panele yazılan yalnızca o panele gider.
+    if (!tab?.broadcast || from.muted) return [from];
+    return [...tab.panes.values()].filter((p) => !p.muted && (p === from || p.state === "connected"));
+  }
+
+  private input(from: Pane, data: string) {
     // Terminalin otomatik yanıtları yalnızca soran oturuma gider.
-    if (!tab?.broadcast || isTerminalReport(data)) return from.send(data);
-    for (const p of tab.panes.values()) p.send(data);
+    if (isTerminalReport(data)) return from.send(data);
+    for (const p of this.targets(from)) p.send(data);
   }
 
   private activate(p: Pane) {
@@ -134,10 +228,28 @@ export class Workspace {
     this.refresh();
   }
 
-  closePane(p?: Pane) {
-    const pane = p ?? this.current?.panes.get(this.current.active);
-    const tab = pane && this.tabOf(pane);
-    if (!pane || !tab) return;
+  /** Birden çok oturum veya temizlenmesi gereken bir debug pod'u varsa sorar. */
+  private async confirmClose(panes: Pane[]): Promise<boolean> {
+    const open = panes.filter((p) => p.state === "connected");
+    const debug = open.some((p) => p.target.kind === "oc" && p.target.oc.op === "debug");
+    if (!debug && open.length < 2) return true;
+    return ask(
+      L("Kapatılsın mı?", "Close?"),
+      debug
+        ? L("oc debug oturumu açık. Doğrudan kapatırsan yetkili debug pod'u cluster'da kalabilir. Önce pod silinene kadar exit yaz.",
+            "An oc debug session is open. Closing it directly may leave the privileged debug pod in the cluster. Type exit until the pod is removed first.")
+        : L(`${open.length} açık oturum kapanacak.`, `${open.length} open sessions will be closed.`),
+      debug ? L("Yine de kapat", "Close anyway") : L("Kapat", "Close"),
+      undefined,
+      true,
+    );
+  }
+
+  async closePane(p?: Pane) {
+    const pane = p ?? this.activePane;
+    if (!pane || !(await this.confirmClose([pane]))) return;
+    const tab = this.tabOf(pane);
+    if (!tab) return;
     const next = removeLeaf(tab.tree, pane.id);
     tab.panes.delete(pane.id);
     pane.dispose();
@@ -151,7 +263,8 @@ export class Workspace {
     if (tab === this.current) this.focus();
   }
 
-  private closeTab(tab: Tab) {
+  private async closeTab(tab: Tab) {
+    if (!(await this.confirmClose([...tab.panes.values()])) || !this.tabs.includes(tab)) return;
     for (const p of tab.panes.values()) p.dispose();
     tab.panes.clear();
     this.dropTab(tab);
@@ -198,9 +311,20 @@ export class Workspace {
     this.focus();
   }
 
-  toggleBroadcast() {
+  async toggleBroadcast() {
     const tab = this.current;
     if (!tab || tab.panes.size < 2) return;
+    const prod = [...tab.panes.values()].filter((p) => p.production && !p.muted);
+    if (!tab.broadcast && prod.length) {
+      const ok = await ask(
+        L("Üretim sunucularına da yazılsın mı?", "Type in production hosts too?"),
+        L("Yazdığın her şey şu üretim sunucularına da gidecek:", "Everything you type will also go to these production hosts:"),
+        L("Yayını aç", "Turn on broadcast"),
+        prod.map((p) => p.title).join("\n"),
+        true,
+      );
+      if (!ok || !this.tabs.includes(tab)) return this.focus();
+    }
     tab.broadcast = !tab.broadcast;
     this.refresh();
     this.focus();
@@ -210,13 +334,8 @@ export class Workspace {
     return (this.current?.panes.size ?? 0) > 1;
   }
 
-  setFontSize(n: number) {
-    this.fontSize = n;
-    for (const t of this.tabs) for (const p of t.panes.values()) p.setFontSize(n);
-  }
-
   focus() {
-    this.current?.panes.get(this.current.active)?.focus();
+    this.activePane?.focus();
   }
 
   private area(): Rect {
@@ -299,7 +418,7 @@ export class Workspace {
             onmousedown: (e: MouseEvent) => {
               if (e.button === 1) {
                 e.preventDefault();
-                this.closeTab(t);
+                void this.closeTab(t);
               } else if (e.button === 0 && !(e.target as Element).closest("button")) {
                 e.preventDefault();
                 this.select(t);
@@ -311,7 +430,7 @@ export class Workspace {
           h("span", { class: "tab-title" }, p?.title ?? ""),
           t.panes.size > 1 && h("span", { class: "count" }, String(t.panes.size)),
           t.broadcast && icon("broadcast"),
-          iconButton("close", "Sekmeyi kapat", () => this.closeTab(t)),
+          iconButton("close", L("Sekmeyi kapat", "Close tab"), () => void this.closeTab(t)),
         );
         if (p) tab.style.setProperty("--host", p.el.style.getPropertyValue("--host"));
         return tab;
