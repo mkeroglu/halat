@@ -18,12 +18,16 @@
 - Jump host chains. Each hop has its own login and host key check.
 - `~/.ssh/config` import.
 - OpenShift and Kubernetes: list nodes and pods, then open `oc debug` or `oc rsh` sessions.
+- Docker and Podman: open a shell in a running container. Halat uses bash when the container has it, otherwise sh.
 
 **Terminal**
 - Tabs and split panes, saved layouts, and typing in several panes at once.
 - Production hosts are clearly marked, and Halat asks before broadcasting or running snippets on them.
 - `Ctrl+C` copies when text is selected and interrupts when it is not. Optional copy on select and paste warnings.
-- 10 color schemes and a scheme editor, light and dark themes, and settings per group or host.
+- Dragging selects text even in programs that use the mouse, such as tmux, vim or full-screen Claude Code. Hold Shift to send the mouse to the program. Programs can copy to your clipboard with OSC 52, but can never read it.
+- Two layouts: a classic host list, or Termius-style host cards with an icon bar.
+- Dark, light and pink themes, 12 color schemes and a scheme editor. Scheme, font and production status can be set per group or host.
+- A title bar that matches the app, or the system title bar if you prefer.
 - Configurable shortcuts, word highlighting, search and optional session recording.
 
 **Tools**
@@ -34,6 +38,11 @@
 
 **Privacy**
 - Encrypted vault and encrypted backups. No telemetry, cloud account or automatic update checks.
+
+<details><summary>Card layout with the pink theme</summary>
+
+![Host cards with quick access to the local terminal, OpenShift and Docker](docs/cards-pink.png)
+</details>
 
 <details><summary>Short demo</summary>
 
@@ -107,7 +116,7 @@ You can change these in **Settings > Shortcuts**.
 | `Ctrl+Shift+↑` / `↓` | Change font size |
 | `Ctrl+Shift+L` | Lock the vault |
 
-In programs that use the mouse, such as tmux or vim, hold `Shift` while dragging to select text. Use `Ctrl+click` to open links.
+In programs that use the mouse, such as tmux, vim or full-screen Claude Code, dragging selects text. Hold `Shift` (`Option` on macOS) to send the mouse to the program instead. You can swap this in **Settings > Terminal**. Use `Ctrl+click` to open links.
 
 ## Security
 
@@ -128,6 +137,8 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 - Malware running as your user can read process memory and environment variables. Halat cannot guarantee that every temporary copy of a secret is erased. Use the SSH agent when possible.
 - Tunnels that listen on addresses other than localhost have no authentication.
 - `Match` and `Include` in `~/.ssh/config` are not imported.
+- Programs on a server can write to your clipboard with OSC 52. Halat shows a notice each time. Turn it off in **Settings > Terminal** if you do not want this.
+- Docker access usually means root access on that computer. Halat only runs `docker ps` and `docker exec`.
 
 ## What is tested
 
@@ -135,7 +146,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 |---|---|
 | Vault, backup, file name safety, SOCKS5, settings and input logic | Unit tests on Linux and Windows for every change |
 | SSH agent, jump hosts, 2FA, host key changes, all tunnel types, SFTP, server status and recording | Real OpenSSH server (2FA: test SSH server) on Linux for every change |
-| Copy, paste, `Ctrl+C`, mouse mode and broadcast | Real app on a virtual Linux display for every change |
+| Copy, paste, `Ctrl+C`, mouse selection, OSC 52, broadcast and Docker shells | Real app on a virtual Linux display for every change |
 | `.deb` and `.AppImage` | Installed or started, then the app tests are run for every release |
 | Small installer, `Ctrl+C` / `Ctrl+V` and broadcast on Windows | Tested manually with a 0.3.0 release candidate on Windows Server 2022 |
 | `bw` with Vaultwarden | Tested manually on Linux |

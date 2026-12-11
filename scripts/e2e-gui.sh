@@ -19,6 +19,7 @@ cleanup() {
     [[ -n $shots ]] && import -window root "$shots/hata.png" || true
   fi
   for p in "${pids[@]}"; do kill "$p" 2>/dev/null || true; done
+  [[ -n ${box:-} ]] && docker rm -f "$box" >/dev/null 2>&1 || true
   wait 2>/dev/null || true
   # Uygulamanın alt süreçleri kapanırken dosya yazabilir; temizlik test sonucunu değiştirmesin.
   for _ in 1 2 3 4 5; do rm -rf "$work" 2>/dev/null && break; sleep 1; done
@@ -113,17 +114,33 @@ key Return
 sleep 0.7
 check "onaylanınca bütün satırlar çalışır" "$(ls "$work" | grep -c '^cok-')" "2"
 
-# tmux/vim gibi fareyi kullanan programda Shift ile seçim
-run "clear; printf 'FARE-MODU\\n\\033[?1002h\\033[?1006h'; sleep 6; printf '\\033[?1002l\\033[?1006l'; clear"
+# Fareyi kullanan programlar (tmux, tam ekran Claude Code): varsayılan olarak sürükleme metin seçer,
+# Shift ile sürükleme programa gider. Programın aldığı fare olayları dosyaya yazılır.
+mouse_app() {
+  run "clear; printf 'FARE-MODU\\n\\033[?1002h\\033[?1006h'; stty raw -echo; timeout 5 dd bs=1 status=none of='$work/fare-$1'; stty sane; printf '\\033[?1002l\\033[?1006l'; clear"
+}
+mouse_app duz
 set_clip "eski"
 drag_line
-check "fare modunda düz sürükleme seçmez" "$(clip)" "eski"
-shot fare-ipucu
-xdotool keydown shift; drag_line; xdotool keyup shift
 key ctrl+c
-check "fare modunda Shift ile seçilip kopyalanır" "$(clip)" "FARE-MODU"
-sleep 6
-key ctrl+c # okunmayan fare olayları komut satırına düşmüş olabilir
+check "fare modunda sürükleme metin seçer" "$(clip)" "FARE-MODU"
+sleep 5
+check "seçerken programa fare olayı gitmez" "$(grep -c '\[<' "$work/fare-duz" || true)" "0"
+
+mouse_app shift
+set_clip "eski"
+xdotool keydown shift; drag_line; xdotool keyup shift
+key ctrl+shift+c
+check "Shift ile sürükleme metin seçmez" "$(clip)" "eski"
+sleep 5
+check "Shift ile sürükleme programa gider" "$(grep -c '\[<' "$work/fare-shift" || true)" "1"
+
+# OSC 52: program panoya yazabilir
+set_clip "eski"
+run "clear; printf '\\033]52;c;%s\\a' \$(printf OSC-KOPYA | base64)"
+sleep 0.5
+check "OSC 52 ile program panoya yazar" "$(clip)" "OSC-KOPYA"
+run "clear"
 
 # Webview kısayolları uygulamayı yenilememeli
 key F5; key ctrl+r
@@ -141,5 +158,23 @@ run "echo x >> '$work/yayin'"
 sleep 1
 check "yayın iki panele de yazar" "$(wc -l < "$work/yayin" | tr -d ' ')" "2"
 shot yayin
+
+# Docker: varsa gerçek container'da kabuk
+if docker info >/dev/null 2>&1 && docker image inspect busybox >/dev/null 2>&1; then
+  box=halat-e2e-$$
+  docker run -d --rm --name "$box" busybox sleep 300 >/dev/null
+  key ctrl+shift+p
+  type_ "Docker"; key Return
+  sleep 3
+  type_ "$box"; key Return
+  sleep 3
+  run "echo \$((6*7)) > /tmp/sonuc"
+  sleep 1
+  check "Docker container'ında kabuk açılır" "$(docker exec "$box" cat /tmp/sonuc 2>/dev/null)" "42"
+  docker rm -f "$box" >/dev/null
+  box=
+else
+  echo "atla Docker testi (docker veya busybox imajı yok)"
+fi
 
 echo "Arayüz testleri geçti."

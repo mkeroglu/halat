@@ -26,17 +26,21 @@ export interface WorkspaceHooks {
   /** Panel düğme ve menülerinden gelen işlemler */
   action(a: Action): void;
   changed(): void;
+  /** Kullanıcı bir sekmeye geçti ya da yeni sekme açıldı. */
+  selected(): void;
   shortcut(e: KeyboardEvent): boolean;
 }
 
 export class Workspace {
   readonly tabbar = h("div", { class: "tabs", role: "tablist" });
   readonly el = h("main", { class: "stage" });
+  /** Kart görünümündeki sunucu sayfası gibi sekmelerin üstünde açılan içerik */
+  readonly overlay = h("div", { class: "stage-overlay", hidden: true });
   private tabs: Tab[] = [];
   private current: Tab | null = null;
 
   constructor(private hooks: WorkspaceHooks, private empty: HTMLElement) {
-    this.el.append(empty);
+    this.el.append(empty, this.overlay);
     new ResizeObserver(() => this.layout()).observe(this.el);
   }
 
@@ -146,7 +150,7 @@ export class Workspace {
       }
       const target = tab.panes.get(n.id)?.target;
       if (target?.kind === "ssh") return { t: "leaf", target: { kind: "ssh", hostId: target.host.id } };
-      // Pod ve node oturumları geçicidir, kaydedilmez.
+      // Pod, node ve container oturumları geçicidir, kaydedilmez.
       return target?.kind === "local" ? { t: "leaf", target: { kind: "local" } } : null;
     };
     return this.tabs.map((t) => save(t, t.tree)).filter((n) => n !== null);
@@ -223,6 +227,7 @@ export class Workspace {
 
   private select(tab: Tab) {
     this.current = tab;
+    this.hooks.selected();
     for (const t of this.tabs) t.el.hidden = t !== tab;
     this.layout();
     this.refresh();

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  clipboardKey, fillSnippet, findHighlights, formatBytes, joinPath, osc7Path, parentPath,
+  clipboardKey, fillSnippet, parseOsc52, findHighlights, formatBytes, joinPath, osc7Path, parentPath,
   pasteNeedsConfirm, snippetVariables,
 } from "../src/input.ts";
 import { ACTIONS, actionFor, allowed, combo, conflict } from "../src/keys.ts";
@@ -75,8 +75,9 @@ test("bozuk ya da düşmanca ayarlar zararsız hale gelir", () => {
 
 test("renk şemaları eksiksizdir", () => {
   for (const s of SCHEMES) assert.ok(validScheme(s), s.id);
-  assert.equal(findScheme("auto", [], true).id, "halat-dark");
-  assert.equal(findScheme("silinmiş", [], false).id, "halat-light");
+  assert.equal(findScheme("auto", [], "dark").id, "halat-dark");
+  assert.equal(findScheme("silinmiş", [], "light").id, "halat-light");
+  assert.equal(findScheme("auto", [], "pink").id, "halat-pink");
 });
 
 test("snippet değişkenleri", () => {
@@ -105,4 +106,22 @@ test("yol ve boyut yardımcıları", () => {
   assert.equal(osc7Path("http://x/y"), null);
   assert.equal(osc7Path("file://host/%zz"), null);
   assert.deepEqual([formatBytes(5), formatBytes(1536), formatBytes(50 * 1024 ** 3)], ["5 B", "1.5 KB", "50 GB"]);
+});
+
+test("OSC 52: program panoya yazabilir, okuyamaz", () => {
+  const b64 = (t: string) => Buffer.from(t, "utf8").toString("base64");
+  assert.equal(parseOsc52(`c;${b64("kopya ğüş")}`), "kopya ğüş");
+  assert.equal(parseOsc52(`;${b64("x")}`), "x");
+  for (const bad of ["c;?", "c;", "c", "c;!!!", `c;${Buffer.from([0xff, 0xfe]).toString("base64")}`]) {
+    assert.equal(parseOsc52(bad), null, bad);
+  }
+  assert.equal(parseOsc52(`c;${"A".repeat(2_000_000)}`), null, "çok büyük");
+});
+
+test("yeni ayarların varsayılanları", () => {
+  const p = normalize(null);
+  assert.deepEqual([p.layout, p.mouseSelect, p.osc52], ["classic", "text", true]);
+  const q = normalize({ layout: "cards", mouseSelect: "program", osc52: false });
+  assert.deepEqual([q.layout, q.mouseSelect, q.osc52], ["cards", "program", false]);
+  assert.equal(normalize({ layout: "x" }).layout, "classic");
 });

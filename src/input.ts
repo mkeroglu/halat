@@ -133,3 +133,23 @@ export function osc7Path(data: string): string | null {
     return null;
   }
 }
+
+const OSC52_LIMIT = 1024 * 1024;
+
+/**
+ * OSC 52 ile programın panoya yazmak istediği metin. "c;BASE64" biçimindedir.
+ * Panoyu okuma isteği ("?") ve panoyu boşaltma her zaman reddedilir: sunucu panoyu okuyamaz.
+ */
+export function parseOsc52(data: string): string | null {
+  const i = data.indexOf(";");
+  if (i < 0) return null;
+  const payload = data.slice(i + 1);
+  if (!payload || payload === "?" || payload.length > (OSC52_LIMIT * 4) / 3 + 4) return null;
+  try {
+    const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0));
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    return text || null;
+  } catch {
+    return null; // geçersiz base64 ya da UTF-8
+  }
+}

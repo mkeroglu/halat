@@ -9,13 +9,13 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type SessionEvent, type Stats, type Target } from "./api";
 import { ask, errorText, h, icon, iconButton, popupMenu, toast } from "./dom";
 import { L } from "./i18n";
-import { clipboardKey, findHighlights, formatBytes, osc7Path, pasteNeedsConfirm } from "./input";
+import { clipboardKey, findHighlights, formatBytes, osc7Path, parseOsc52, pasteNeedsConfirm } from "./input";
 import { keysFor, pretty, type Action } from "./keys";
 import type { Rect } from "./layout";
 import { effective, fontStack, type Effective, type Prefs } from "./prefs";
 import { isPrompt, promptForm, type PromptEvent } from "./prompts";
 import { findScheme } from "./schemes";
-import { hostColor, isDark, toXterm } from "./theme";
+import { hostColor, themeKind, toXterm } from "./theme";
 
 export type PaneState = "connecting" | "connected" | "closed";
 
@@ -82,7 +82,8 @@ export class Pane {
   private decorations: IDecoration[] = [];
 
   constructor(readonly target: Target, private hooks: PaneHooks) {
-    this.term = new Terminal({ allowProposedApi: true, cursorWidth: 2 });
+    // macOS'ta seçim için Shift yerine Option kullanılır.
+    this.term = new Terminal({ allowProposedApi: true, cursorWidth: 2, macOptionClickForcesSelection: true });
     this.term.loadAddon(this.fit);
     this.term.loadAddon(this.search);
     this.term.loadAddon(new Unicode11Addon());
@@ -93,6 +94,17 @@ export class Pane {
         if (e.ctrlKey || e.metaKey) openUrl(uri).catch((err) => toast(errorText(err), "error"));
       }),
     );
+    // Programlar (tmux, vim, Claude Code) kendi seçtikleri metni panoya yazabilir; okuyamaz.
+    this.term.parser.registerOscHandler(52, (data) => {
+      const text = this.hooks.prefs().osc52 ? parseOsc52(data) : null;
+      if (text) {
+        writeText(text).then(
+          () => toast(L("Program panoya kopyaladı", "The program copied to the clipboard")),
+          (e) => toast(errorText(e), "error"),
+        );
+      }
+      return true;
+    });
     this.term.parser.registerOscHandler(7, (data) => {
       const path = osc7Path(data);
       if (path && path !== this.cwd) {
@@ -143,6 +155,7 @@ export class Pane {
     const t = this.target;
     if (t.kind === "ssh") return t.host.name;
     if (t.kind === "local") return L("Yerel terminal", "Local terminal");
+    if (t.kind === "docker") return t.docker.name;
     return t.oc.op === "debug" ? `node/${t.oc.node}` : t.oc.pod;
   }
 
@@ -150,6 +163,7 @@ export class Pane {
     const t = this.target;
     if (t.kind === "ssh") return `${t.host.user ? t.host.user + "@" : ""}${t.host.address}`;
     if (t.kind === "oc") return t.oc.op === "debug" ? "oc debug" : `${t.oc.namespace} · ${t.oc.container}`;
+    if (t.kind === "docker") return `${t.docker.image}${t.docker.root ? " · root" : ""}`;
     return this.title;
   }
 
@@ -169,7 +183,7 @@ export class Pane {
   applyPrefs() {
     const prefs = this.hooks.prefs();
     const e = this.effective;
-    const scheme = findScheme(e.scheme, prefs.customSchemes, isDark());
+    const scheme = findScheme(e.scheme, prefs.customSchemes, themeKind());
     Object.assign(this.term.options, {
       theme: toXterm(scheme),
       fontFamily: fontStack(e.fontFamily),
@@ -245,6 +259,15 @@ export class Pane {
   }
 
   private setupMouse(screen: HTMLElement) {
+    // Fareyi kullanan programlarda (tmux, Claude Code tam ekran) varsayılan olarak sürükleme metin
+    // seçer; Shift (macOS'ta Option) basılıysa fare programa gider. xterm bu kararı fareye basıldığı
+    // anda değiştirici tuşa bakarak verdiği için tuş, xterm'den önce tersine çevrilir.
+    screen.addEventListener("mousedown", (e) => {
+      if (e.button !== 0 || this.hooks.prefs().mouseSelect !== "text") return;
+      if (this.term.modes.mouseTrackingMode === "none") return;
+      const key = MAC ? "altKey" : "shiftKey";
+      Object.defineProperty(e, key, { value: !e[key] });
+    }, true);
     let start: { x: number; y: number } | null = null;
     screen.addEventListener("mousedown", (e) => {
       start = e.button === 0 ? { x: e.clientX, y: e.clientY } : null;
@@ -257,13 +280,14 @@ export class Pane {
       // xterm seçimi aynı olayda günceller; sonrasını bekle.
       setTimeout(() => {
         if (this.disposed) return;
+        const prefs = this.hooks.prefs();
         if (this.term.hasSelection()) {
-          if (this.hooks.prefs().copyOnSelect) void this.copy(false, true);
-        } else if (dragged && !e.shiftKey && !mouseHintShown && this.term.modes.mouseTrackingMode !== "none") {
+          if (prefs.copyOnSelect) void this.copy(false, true);
+        } else if (dragged && !mouseHintShown && prefs.mouseSelect === "program" && this.term.modes.mouseTrackingMode !== "none") {
           mouseHintShown = true;
           toast(L(
-            "Bu program fareyi kullanıyor. Metin seçmek için Shift'i basılı tutarak sürükle.",
-            "This program is using the mouse. Hold Shift while dragging to select text.",
+            "Bu program fareyi kullanıyor. Metin seçmek için Shift'i basılı tutarak sürükle ya da Ayarlar > Terminal'den fare davranışını değiştir.",
+            "This program is using the mouse. Hold Shift while dragging to select text, or change the mouse behavior in Settings > Terminal.",
           ));
         }
       }, 0);

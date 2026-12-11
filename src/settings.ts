@@ -6,7 +6,7 @@ import { L, lang, saveLang, type Lang } from "./i18n";
 import { ACTIONS, allowed, combo, conflict, keysFor, pretty, type Action } from "./keys";
 import { FONT_MAX, FONT_MIN, fontStack, normalize, type Appearance, type Prefs } from "./prefs";
 import { ANSI_NAMES, findScheme, type Scheme } from "./schemes";
-import { applyUiTheme, isDark, uiTheme, type UiTheme } from "./theme";
+import { applyUiTheme, nativeFrame, setNativeFrame, themeKind, uiTheme, type UiTheme } from "./theme";
 
 export const VERSION = __APP_VERSION__;
 const RELEASES = "https://github.com/mkeroglu/halat/releases";
@@ -28,6 +28,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
   const prefs = structuredClone(hooks.prefs);
   const settings = { ...hooks.settings };
   const originalTheme = uiTheme();
+  let nextFrame = nativeFrame();
   let saved = false;
   const { body, close } = modal(L("Ayarlar", "Settings"), "settings", () => {
     if (!saved && uiTheme() !== originalTheme) applyUiTheme(originalTheme);
@@ -78,7 +79,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
     c.input.addEventListener("change", () => set(c.input.checked));
     return c.el;
   };
-  const textSetting = (key: "agentSocket" | "bwPath" | "ocPath" | "logDir", placeholder: string) =>
+  const textSetting = (key: "agentSocket" | "bwPath" | "ocPath" | "logDir" | "dockerPath", placeholder: string) =>
     textInput(settings[key], {
       placeholder,
       oninput: (e: Event) => (settings[key] = (e.target as HTMLInputElement).value.trim()),
@@ -99,8 +100,24 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
         { class: "field" },
         h("span", {}, L("Arayüz teması", "App theme")),
         segments<UiTheme>(L("Arayüz teması", "App theme"),
-          [["dark", L("Koyu", "Dark")], ["light", L("Açık", "Light")], ["system", L("Sistem", "System")]],
+          [["dark", L("Koyu", "Dark")], ["light", L("Açık", "Light")], ["pink", L("Pembe", "Pink")], ["system", L("Sistem", "System")]],
           uiTheme(), (v) => applyUiTheme(v)),
+      ),
+      h(
+        "div",
+        { class: "field" },
+        h("span", {}, L("Düzen", "Layout")),
+        segments<Prefs["layout"]>(L("Düzen", "Layout"),
+          [["classic", L("Klasik: sunucu listesi solda", "Classic: host list on the left")], ["cards", L("Kartlar: Termius tarzı", "Cards: Termius style")]],
+          prefs.layout, (v) => (prefs.layout = v)),
+      ),
+      h(
+        "div",
+        { class: "field" },
+        h("span", {}, L("Pencere başlığı", "Window title bar")),
+        segments<"custom" | "native">(L("Pencere başlığı", "Window title bar"),
+          [["custom", L("Halat ile aynı renk", "Matches Halat")], ["native", L("İşletim sisteminin", "Operating system")]],
+          nextFrame ? "native" : "custom", (v) => (nextFrame = v === "native")),
       ),
       toggle(L("Sunucu durumunu göster", "Show server status"), prefs.showStats, (v) => (prefs.showStats = v),
         L("Panel başlığında CPU, RAM, disk ve yük. Linux sunucularda çalışır, sunucuya bir şey kurulmaz.",
@@ -112,7 +129,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
     const a = prefs.appearance;
     const preview = h("div", { class: "term-preview" });
     const schemeBox = h("div", {});
-    const draw = () => drawPreview(preview, a, findScheme(a.scheme, prefs.customSchemes, isDark()));
+    const draw = () => drawPreview(preview, a, findScheme(a.scheme, prefs.customSchemes, themeKind()));
     const set = <K extends keyof Appearance>(k: K, v: Appearance[K]) => {
       a[k] = v;
       draw();
@@ -129,7 +146,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
         class: "btn small",
         type: "button",
         onclick: () => {
-          const base = findScheme(a.scheme, prefs.customSchemes, isDark());
+          const base = findScheme(a.scheme, prefs.customSchemes, themeKind());
           const next: Scheme = { ...structuredClone(base), id: `custom-${crypto.randomUUID()}`, name: `${base.name} (${L("kopya", "copy")})` };
           prefs.customSchemes.push(next);
           a.scheme = next.id;
@@ -218,6 +235,19 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
         "Metin seçiliyken Ctrl+C kopyalar. Seçim yoksa sunucuya gider ve komutu durdurur.",
         "Ctrl+C copies when text is selected. Otherwise it goes to the server and interrupts the command.",
       )),
+      field(L("Fareyi kullanan programlarda sürükleme", "Dragging in programs that use the mouse"), (() => {
+        const el = select(
+          [["text", L("Metin seçer (programa göndermek için Shift)", "Selects text (Shift sends to the program)")],
+            ["program", L("Programa gider (seçmek için Shift)", "Goes to the program (Shift selects text)")]],
+          prefs.mouseSelect,
+          { onchange: () => (prefs.mouseSelect = el.value as Prefs["mouseSelect"]) },
+        );
+        return el;
+      })(), L("tmux, vim ve tam ekran Claude Code gibi programlar fareyi kullanır. macOS'ta Shift yerine Option.",
+        "Programs such as tmux, vim and full-screen Claude Code use the mouse. On macOS use Option instead of Shift.")),
+      toggle(L("Programlar panoya yazabilsin (OSC 52)", "Let programs copy to the clipboard (OSC 52)"), prefs.osc52, (v) => (prefs.osc52 = v),
+        L("tmux, vim veya Claude Code'da seçilen metin panoya gelir. Programlar panoyu okuyamaz.",
+          "Text selected inside tmux, vim or Claude Code reaches your clipboard. Programs can never read it.")),
       toggle(L("Seçince otomatik kopyala", "Copy on select"), prefs.copyOnSelect, (v) => (prefs.copyOnSelect = v)),
       toggle(L("Ctrl+V ile yapıştır", "Paste with Ctrl+V"), prefs.ctrlVPaste, (v) => (prefs.ctrlVPaste = v),
         L("Açıksa vim'de sütun seçimi için Ctrl+Q kullan.", "If on, use Ctrl+Q for visual block mode in vim.")),
@@ -306,6 +336,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
       field(L("SSH agent adresi", "SSH agent address"), textSetting("agentSocket", L("Otomatik bul", "Find automatically")), L("Unix soketi veya Windows named pipe", "Unix socket or Windows named pipe")),
       field(L("Bitwarden CLI yolu", "Bitwarden CLI path"), textSetting("bwPath", L("PATH içindeki bw", "bw from PATH"))),
       field(L("oc yolu", "oc path"), textSetting("ocPath", L("PATH içindeki oc veya kubectl", "oc or kubectl from PATH"))),
+      field(L("Docker yolu", "Docker path"), textSetting("dockerPath", L("PATH içindeki docker veya podman", "docker or podman from PATH"))),
       field(L("Oturum kayıtları klasörü", "Session recordings folder"), textSetting("logDir", L("Uygulama veri klasörü", "App data folder"))),
     );
   }
@@ -400,6 +431,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
         invalid.reportValidity();
         return;
       }
+      setNativeFrame(nextFrame);
       await hooks.save(settings, normalize(prefs));
       saved = true;
       close();

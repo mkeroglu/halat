@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0
+
+**Copying in tmux, vim and Claude Code**
+- In programs that use the mouse, dragging now selects text. Before, the drag went to the program, so full-screen Claude Code could not be copied from. Hold Shift (Option on macOS) to send the mouse to the program, or change this in **Settings > Terminal**.
+- Programs can copy to the clipboard with OSC 52. They can never read the clipboard.
+
+**Look**
+- New title bar in the app's colors, with minimize, maximize and close buttons. The system title bar is still available in **Settings > General**.
+- New card layout in the style of Termius: an icon bar on the left and a host page with cards. The classic layout is still the default.
+- New pink theme with matching Halat Pink and Pink Night terminal schemes.
+
+**Docker**
+- Open a shell in running Docker or Podman containers. Halat uses bash when available, otherwise sh, and can open it as root.
+
+**Other**
+- Halat asks before quitting while sessions or tunnels are open.
+
 ## 0.3.0
 
 **Copy and paste**

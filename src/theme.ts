@@ -1,26 +1,37 @@
 import type { ITheme } from "@xterm/xterm";
 import { L } from "./i18n";
-import { ANSI_NAMES, type Scheme } from "./schemes";
+import { ANSI_NAMES, type Scheme, type ThemeKind } from "./schemes";
 
-export type UiTheme = "dark" | "light" | "system";
+export type UiTheme = ThemeKind | "system";
 
 const media = matchMedia("(prefers-color-scheme: dark)");
 const listeners = new Set<() => void>();
 
-// Arayüz teması kilit ekranında da gerekir, gizli değildir.
-export function uiTheme(): UiTheme {
-  const t = localStorage.getItem("halat.theme");
-  return t === "light" || t === "system" ? t : "dark";
+// Arayüz teması ve pencere çerçevesi kilit ekranında da gerekir, gizli değildir.
+
+/** true: işletim sisteminin başlık çubuğu. false: Halat'ın kendi çubuğu (varsayılan). */
+export function nativeFrame(): boolean {
+  return localStorage.getItem("halat.frame") === "native";
 }
 
-export function isDark(): boolean {
+export function setNativeFrame(native: boolean) {
+  localStorage.setItem("halat.frame", native ? "native" : "custom");
+}
+
+export function uiTheme(): UiTheme {
+  const t = localStorage.getItem("halat.theme");
+  return t === "light" || t === "pink" || t === "system" ? t : "dark";
+}
+
+export function themeKind(): ThemeKind {
   const t = uiTheme();
-  return t === "system" ? media.matches : t === "dark";
+  if (t !== "system") return t;
+  return media.matches ? "dark" : "light";
 }
 
 export function applyUiTheme(next?: UiTheme) {
   if (next) localStorage.setItem("halat.theme", next);
-  document.documentElement.dataset.theme = isDark() ? "dark" : "light";
+  document.documentElement.dataset.theme = themeKind();
   for (const l of listeners) l();
 }
 

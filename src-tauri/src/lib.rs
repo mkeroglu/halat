@@ -1,5 +1,6 @@
 mod agent;
 mod bw;
+mod docker;
 mod error;
 mod i18n;
 mod local;
@@ -617,6 +618,14 @@ async fn oc_pods(app: AppState<'_>, context: String, namespace: String) -> Resul
     oc::pods(&path, &context, &namespace).await
 }
 
+// ---- Docker ----
+
+#[tauri::command]
+async fn docker_list(app: AppState<'_>, all: bool) -> Result<docker::Listing> {
+    let path = app.vault().data()?.settings.docker_path.clone();
+    docker::list(&path, all).await
+}
+
 // ---- Oturumlar ----
 
 #[tauri::command]
@@ -642,21 +651,24 @@ async fn ssh_open(
     Ok(id)
 }
 
-/// `oc` boşsa yerel kabuk, doluysa OpenShift oturumu açılır.
+/// `oc` veya `docker` doluysa o oturum, ikisi de boşsa yerel kabuk açılır.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 async fn local_open(
     app: AppState<'_>,
     oc: Option<oc::Target>,
+    docker: Option<docker::Target>,
     cols: u16,
     rows: u16,
     events: Channel<Event>,
     data: Channel<InvokeResponseBody>,
 ) -> Result<u32> {
     // Kasa kilitliyken yeni oturum açılmaz.
-    let path = app.oc_path()?;
-    let cmd = match &oc {
-        Some(target) => oc::command(&path, target)?,
-        None => local::shell(),
+    let settings = app.vault().data()?.settings.clone();
+    let cmd = match (&oc, &docker) {
+        (Some(target), _) => oc::command(&settings.oc_path, target)?,
+        (None, Some(target)) => docker::command(&settings.docker_path, target)?,
+        (None, None) => local::shell(),
     };
     let ui = app.ui(events, data);
     let (id, rx) = app.sessions.open(&ui);
@@ -756,6 +768,7 @@ pub fn run() {
             oc_nodes,
             oc_namespaces,
             oc_pods,
+            docker_list,
             ssh_open,
             local_open,
             session_write,

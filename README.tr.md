@@ -16,12 +16,16 @@
 - Jump host zinciri. Her sunucunun kimliği ve sunucu anahtarı ayrı doğrulanır.
 - `~/.ssh/config` içe aktarma.
 - OpenShift ve Kubernetes: node ve pod'ları listeleyip `oc debug` veya `oc rsh` açma.
+- Docker ve Podman: çalışan container'da kabuk açma. Varsa bash, yoksa sh kullanılır.
 
 **Terminal**
 - Sekmeler, bölünmüş paneller, kayıtlı düzenler ve birden fazla panele aynı anda yazma.
 - Üretim sunucuları belirgin işaretlenir. Yayın ve snippet öncesinde onay istenir.
 - Metin seçiliyken `Ctrl+C` kopyalar, değilse komutu durdurur. Seçince kopyalama ve yapıştırma uyarısı ayarlanabilir.
-- 10 renk şeması ve şema düzenleyici, açık/koyu tema, gruba veya sunucuya özel ayarlar.
+- tmux, vim veya tam ekran Claude Code gibi fareyi kullanan programlarda da sürükleme metin seçer. Fareyi programa göndermek için Shift'i basılı tut. Programlar OSC 52 ile panoya yazabilir, panoyu okuyamaz.
+- İki düzen: klasik sunucu listesi veya simge çubuğuyla Termius tarzı sunucu kartları.
+- Koyu, açık ve pembe tema, 12 renk şeması ve şema düzenleyici. Şema, font ve üretim işareti grup veya sunucu bazında ayarlanabilir.
+- Uygulamayla aynı renkte başlık çubuğu, istenirse işletim sisteminin başlık çubuğu.
 - Değiştirilebilir kısayollar, kelime vurgulama, arama ve isteğe bağlı oturum kaydı.
 
 **Araçlar**
@@ -100,7 +104,7 @@ Halat mevcut `oc` girişini ve kubeconfig dosyanı kullanır. `oc debug`, node �
 | `Ctrl+Shift+↑` / `↓` | Yazı boyutu |
 | `Ctrl+Shift+L` | Kasayı kilitle |
 
-tmux ve vim gibi fareyi kullanan programlarda metin seçmek için `Shift` ile sürükle. Bağlantıları `Ctrl+tık` açar.
+tmux, vim ve tam ekran Claude Code gibi fareyi kullanan programlarda sürükleme metin seçer. Fareyi programa göndermek için `Shift`'i (macOS'ta `Option`) basılı tut. Bu davranışı **Ayarlar > Terminal** bölümünden tersine çevirebilirsin. Bağlantıları `Ctrl+tık` açar.
 
 ## Güvenlik
 
@@ -121,6 +125,8 @@ Açık bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 - Aynı kullanıcıyla çalışan zararlı yazılım belleği ve ortam değişkenlerini okuyabilir. Sırların her geçici kopyasının silineceği garanti edilemez. Mümkünse SSH agent kullan.
 - localhost dışını dinleyen tünellerde kimlik doğrulama yoktur.
 - `~/.ssh/config` içindeki `Match` ve `Include` içe aktarılmaz.
+- Sunucudaki programlar OSC 52 ile panona yazabilir. Halat her seferinde bildirim gösterir. İstemiyorsan **Ayarlar > Terminal** bölümünden kapat.
+- Docker erişimi genelde o bilgisayarda root yetkisi demektir. Halat yalnızca `docker ps` ve `docker exec` çalıştırır.
 
 ## Neler test edildi?
 
@@ -128,7 +134,7 @@ Açık bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 |---|---|
 | Kasa, yedek, dosya adı güvenliği, SOCKS5, ayar ve girdi mantığı | Her değişiklikte Linux ve Windows'ta birim test |
 | SSH agent, jump host, 2FA, anahtar değişikliği, tüm tünel türleri, SFTP, sunucu durumu, kayıt | Her değişiklikte Linux'ta gerçek OpenSSH (2FA: test SSH sunucusu) |
-| Kopyala/yapıştır, `Ctrl+C`, fare modu, yayın | Her değişiklikte sanal Linux ekranında gerçek uygulama |
+| Kopyala/yapıştır, `Ctrl+C`, fareyle seçim, OSC 52, yayın, Docker kabuğu | Her değişiklikte sanal Linux ekranında gerçek uygulama |
 | `.deb` ve `.AppImage` | Her sürümde kurulur veya başlatılır, ardından arayüz testleri çalışır |
 | Windows'ta küçük kurulum, `Ctrl+C` / `Ctrl+V` ve yayın | 0.3.0 sürüm adayıyla Windows Server 2022'de elle |
 | `bw` ve Vaultwarden | Linux'ta elle |

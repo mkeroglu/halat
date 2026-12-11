@@ -64,6 +64,9 @@ const ICONS = {
   target: "M8 13A5 5 0 1 0 8 3a5 5 0 0 0 0 10ZM8 1v4M8 11v4M1 8h4M11 8h4",
   mute: "M3 3l10 10M5.5 10.5a3.5 3.5 0 0 1-.6-4M8 4.5a3.5 3.5 0 0 1 3.1 5",
   more: "M3.5 8h.01M8 8h.01M12.5 8h.01",
+  container: "M2 6.5h12v6.5H2zM4.5 6.5V3h7v3.5M5 9.5h.01M8 9.5h.01M11 9.5h.01",
+  grid: "M2.5 2.5h4.5v4.5H2.5zM9 2.5h4.5v4.5H9zM2.5 9h4.5v4.5H2.5zM9 9h4.5v4.5H9z",
+  files: "M2 12.5v-9h4l1.5 2H14v7z",
 } as const;
 export type IconName = keyof typeof ICONS;
 

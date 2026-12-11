@@ -34,10 +34,16 @@ export type SavedNode =
 export interface Layout { id: string; name: string; tabs: SavedNode[] }
 
 export interface Prefs {
+  /** classic: sunucu listesi solda. cards: Termius benzeri simge çubuğu ve sunucu kartları */
+  layout: "classic" | "cards";
   appearance: Appearance;
   customSchemes: Scheme[];
   copyOnSelect: boolean;
   ctrlVPaste: boolean;
+  /** Fareyi kullanan programlarda (tmux, Claude Code) sürükleme: text = metin seç, program = programa gönder */
+  mouseSelect: "text" | "program";
+  /** Programlar OSC 52 ile panoya yazabilir (okuyamaz). */
+  osc52: boolean;
   rightClick: "menu" | "paste" | "copyPaste";
   confirmPaste: boolean;
   showStats: boolean;
@@ -101,6 +107,7 @@ export function normalize(raw: unknown, legacyFontSize = 14, windows = false): P
     { word: "WARN", color: "#e6b469" },
   ];
   return {
+    layout: pick(p.layout, ["classic", "cards"] as const, "classic"),
     appearance: {
       scheme: str(a.scheme, "auto") || "auto",
       fontFamily: str(a.fontFamily, "JetBrains Mono") || "JetBrains Mono",
@@ -113,6 +120,8 @@ export function normalize(raw: unknown, legacyFontSize = 14, windows = false): P
     customSchemes: arr(p.customSchemes).filter(validScheme).slice(0, 50),
     copyOnSelect: bool(p.copyOnSelect, false),
     ctrlVPaste: bool(p.ctrlVPaste, windows),
+    mouseSelect: pick(p.mouseSelect, ["text", "program"] as const, "text"),
+    osc52: bool(p.osc52, true),
     rightClick: pick(p.rightClick, ["menu", "paste", "copyPaste"] as const, "menu"),
     confirmPaste: bool(p.confirmPaste, true),
     showStats: bool(p.showStats, false),

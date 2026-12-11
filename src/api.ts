@@ -64,6 +64,17 @@ export type OcTarget =
   | { op: "debug"; context: string; node: string }
   | { op: "rsh"; context: string; namespace: string; pod: string; container: string };
 
+export interface DockerTarget {
+  container: string;
+  name: string;
+  image: string;
+  /** Boşsa otomatik: bash, yoksa sh */
+  shell: string;
+  root: boolean;
+}
+
+export interface Container { id: string; name: string; image: string; state: string; status: string }
+
 export interface Pod { name: string; phase: string; containers: string[] }
 
 export interface SshConfigEntry {
@@ -84,6 +95,7 @@ export interface Settings {
   keepaliveSecs: number;
   ocPath: string;
   logDir: string;
+  dockerPath: string;
 }
 
 export interface AgentStatus {
@@ -119,7 +131,8 @@ export type SessionEvent =
 export type Target =
   | { kind: "local" }
   | { kind: "ssh"; host: Host }
-  | { kind: "oc"; oc: OcTarget };
+  | { kind: "oc"; oc: OcTarget }
+  | { kind: "docker"; docker: DockerTarget };
 
 function channel<T>(onMessage: (v: T) => void): Channel<T> {
   const c = new Channel<T>();
@@ -182,6 +195,7 @@ export const api = {
   startRecording: (id: number, label: string) => invoke<string>("record_start", { id, label }),
   stopRecording: (id: number) => invoke<void>("record_stop", { id }),
 
+  dockerList: (all: boolean) => invoke<{ engine: string; containers: Container[] }>("docker_list", { all }),
   ocContexts: () => invoke<{ current: string; all: string[] }>("oc_contexts"),
   ocNodes: (context: string) => invoke<string[]>("oc_nodes", { context }),
   ocNamespaces: (context: string) => invoke<string[]>("oc_namespaces", { context }),
@@ -209,7 +223,11 @@ export const api = {
     const data = channel<ArrayBuffer>((b) => onData(new Uint8Array(b)));
     return target.kind === "ssh"
       ? invoke("ssh_open", { hostId: target.host.id, cols, rows, events, data })
-      : invoke("local_open", { oc: target.kind === "oc" ? target.oc : null, cols, rows, events, data });
+      : invoke("local_open", {
+          oc: target.kind === "oc" ? target.oc : null,
+          docker: target.kind === "docker" ? target.docker : null,
+          cols, rows, events, data,
+        });
   },
   write: (id: number, data: string) => invoke<void>("session_write", { id, data }),
   resize: (id: number, cols: number, rows: number) =>

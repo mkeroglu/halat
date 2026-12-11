@@ -9,6 +9,8 @@ import "./styles.css";
 
 import { api, type Host, type Settings, type Target } from "./api";
 import { bitwardenDialog, groupDialog, hostDialog, palette, sshConfigDialog, type Extra } from "./dialogs";
+import { dockerDialog } from "./docker";
+import { HomeView } from "./home";
 import {
   ask, askText, busy, closeModals, errorText, field, h, icon, iconButton, logo, menuUnder, segments, toast, type MenuItem,
 } from "./dom";
@@ -21,6 +23,7 @@ import { FONT_MAX, FONT_MIN, normalize, type Prefs } from "./prefs";
 import { settingsDialog } from "./settings";
 import { SnippetsPanel } from "./snippets";
 import { applyUiTheme, hostColor, onThemeChange } from "./theme";
+import { applyFrame, confirmClose, dragRegion, windowControls } from "./titlebar";
 import { TunnelsPanel } from "./tunnels";
 import { Workspace } from "./workspace";
 
@@ -28,7 +31,7 @@ const root = document.getElementById("app")!;
 const WINDOWS = navigator.userAgent.includes("Windows");
 let hosts: Host[] = [];
 let settings: Settings = {
-  agentSocket: "", bwPath: "", fontSize: 14, autoLockMinutes: 30, keepaliveSecs: 30, ocPath: "", logDir: "",
+  agentSocket: "", bwPath: "", fontSize: 14, autoLockMinutes: 30, keepaliveSecs: 30, ocPath: "", logDir: "", dockerPath: "",
 };
 let prefs: Prefs = normalize(null, 14, WINDOWS);
 let locked = true;
@@ -95,6 +98,10 @@ const workspace = new Workspace(
     pick: (then) => palette(hosts, (t) => then(t), null),
     action: (a) => runAction(a),
     changed: () => onWorkspaceChanged(),
+    selected: () => {
+      homeOpen = false;
+      updateHome();
+    },
     shortcut: (e) => handleShortcut(e),
   },
   empty,
@@ -125,13 +132,20 @@ const showTool = (t: Tool) => {
   if (t === "files") files.refresh();
   if (t === "snippets") snippets.draw();
 };
-const toolsPanel = h(
-  "aside",
-  { class: "tools", hidden: true },
-  segments(L("Araçlar", "Tools"), TOOLS, tool, showTool),
-  toolBody,
-);
+const toolTabs = h("div");
+const drawToolTabs = () => toolTabs.replaceChildren(segments(L("Araçlar", "Tools"), TOOLS, tool, showTool));
+const toolsPanel = h("aside", { class: "tools", hidden: true }, toolTabs, toolBody);
 showTool(tool);
+drawToolTabs();
+
+/** Araç panelini belirli sekmesiyle açar; aynı sekme açıksa kapatır. */
+function openTool(t: Tool) {
+  if (!toolsPanel.hidden && tool === t) return toggleTools();
+  showTool(t);
+  drawToolTabs();
+  if (toolsPanel.hidden) toggleTools();
+  drawRail();
+}
 
 function toggleTools() {
   toolsPanel.hidden = !toolsPanel.hidden;
@@ -140,6 +154,76 @@ function toggleTools() {
   toolsBtn.setAttribute("aria-pressed", String(!toolsPanel.hidden));
   if (toolsPanel.hidden) workspace.focus();
   else showTool(tool);
+  drawRail();
+}
+
+// ---- Kart görünümü: simge çubuğu ve sunucu sayfası ----
+
+let homeOpen = false;
+const cards = () => prefs.layout === "cards";
+const home = new HomeView({
+  hosts: () => hosts,
+  live: () => workspace.live(),
+  connect: (host) => workspace.openTab({ kind: "ssh", host }),
+  menu: (host) => hostMenu(host),
+  newHost: () => editHost(null),
+  importConfig: () => void sshConfigDialog(hosts, () => void reload()),
+  quick: [
+    { name: L("Yerel terminal", "Local terminal"), hint: L("Bu bilgisayar", "This computer"), icon: "terminal", run: () => workspace.openTab({ kind: "local" }) },
+    { name: "OpenShift", hint: "oc debug / oc rsh", icon: "cluster", run: () => openOpenshift() },
+    { name: "Docker", hint: L("Container kabuğu", "Container shell"), icon: "container", run: () => openDocker() },
+  ],
+});
+workspace.overlay.append(home.el);
+
+/** Sunucu sayfası: kart görünümünde sekme yokken ya da Sunucular seçiliyken görünür. */
+function updateHome() {
+  const show = cards() && (homeOpen || !workspace.hasTab);
+  if (show && workspace.overlay.hidden) home.draw();
+  workspace.overlay.hidden = !show;
+  homeTab.classList.toggle("active", show);
+  homeTab.setAttribute("aria-selected", String(show));
+  drawRail();
+}
+
+function showHome() {
+  homeOpen = true;
+  updateHome();
+  home.focusSearch();
+}
+
+const homeTab = h(
+  "button",
+  { class: "tab home-tab", role: "tab", type: "button", onclick: () => showHome() },
+  icon("grid"),
+  h("span", { class: "tab-title" }, L("Sunucular", "Hosts")),
+);
+
+const rail = h("nav", { class: "rail", "aria-label": L("Gezinti", "Navigation") });
+function drawRail() {
+  const homeShown = !workspace.overlay.hidden;
+  const item = (name: Parameters<typeof icon>[0], label: string, run: () => void, active = false) =>
+    iconButton(name, label, run, active ? "on" : "");
+  const toolOn = (t: Tool) => !toolsPanel.hidden && tool === t;
+  rail.replaceChildren(
+    h("div", { class: "rail-logo" }, logo(28)),
+    item("grid", L("Sunucular", "Hosts"), () => showHome(), homeShown),
+    item("files", L("Dosyalar", "Files"), () => openTool("files"), toolOn("files")),
+    item("snippet", L("Snippet'ler", "Snippets"), () => openTool("snippets"), toolOn("snippets")),
+    item("tunnel", L("Tüneller", "Tunnels"), () => openTool("tunnels"), toolOn("tunnels")),
+    item("cluster", "OpenShift", () => openOpenshift()),
+    item("container", "Docker", () => openDocker()),
+    h("div", { class: "spacer" }),
+    item("shield", "Bitwarden", () => openBitwarden()),
+    item("settings", L("Ayarlar", "Settings"), () => openSettings()),
+    item("lock", L("Kasayı kilitle", "Lock vault"), () => void lockVault()),
+  );
+}
+
+function applyLayout() {
+  shell.classList.toggle("cards", cards());
+  homeTab.hidden = !cards();
+  updateHome();
 }
 
 const shell = h(
@@ -148,7 +232,7 @@ const shell = h(
   h(
     "aside",
     { class: "sidebar" },
-    h(
+    dragRegion(h(
       "div",
       { class: "brand" },
       logo(26),
@@ -158,7 +242,7 @@ const shell = h(
           { label: L("Yeni sunucu", "New host"), icon: "plus", run: () => editHost(null) },
           { label: L("~/.ssh/config içe aktar", "Import ~/.ssh/config"), icon: "file", run: () => void sshConfigDialog(hosts, () => void reload()) },
         ])),
-    ),
+    )),
     h("div", { class: "search" }, icon("search"), searchInput),
     hostList,
     h(
@@ -174,23 +258,27 @@ const shell = h(
       actionButton("lock", L("Kasayı kilitle", "Lock vault"), "lock"),
     ),
   ),
+  rail,
   h(
     "div",
     { class: "main" },
-    h(
+    dragRegion(h(
       "div",
       { class: "topbar" },
-      actionButton("sidebar", L("Sunucu listesi", "Host list"), "sidebar"),
-      workspace.tabbar,
+      actionButton("sidebar", L("Sunucu listesi", "Host list"), "sidebar", "classic-only"),
+      homeTab,
+      dragRegion(workspace.tabbar),
       actionButton("plus", L("Yeni sekme", "New tab"), "palette"),
-      h("div", { class: "spacer" }),
-      iconButton("cluster", L("OpenShift: oc debug ve oc rsh", "OpenShift: oc debug and oc rsh"), () => openOpenshift()),
+      dragRegion(h("div", { class: "spacer" })),
+      iconButton("cluster", L("OpenShift: oc debug ve oc rsh", "OpenShift: oc debug and oc rsh"), () => openOpenshift(), "classic-only"),
+      iconButton("container", L("Docker container'ları", "Docker containers"), () => openDocker(), "classic-only"),
       iconButton("layout", L("Kayıtlı düzenler", "Saved layouts"), (e) => menuUnder(e, layoutMenu())),
       broadcastBtn,
       splitRightBtn,
       splitDownBtn,
       toolsBtn,
-    ),
+      windowControls(),
+    )),
     workspace.el,
   ),
   toolsPanel,
@@ -199,6 +287,8 @@ const lockScreen = h("div", { class: "lock-screen" });
 
 function onWorkspaceChanged() {
   renderHosts();
+  if (!workspace.overlay.hidden) home.draw();
+  updateHome();
   broadcastBtn.disabled = !workspace.canBroadcast();
   broadcastBtn.classList.toggle("on", workspace.broadcasting);
   broadcastBtn.setAttribute("aria-pressed", String(workspace.broadcasting));
@@ -294,21 +384,26 @@ function hostRow(host: Host, live: number) {
       ),
       live > 0 && h("span", { class: "count live" }, String(live)),
     ),
-    iconButton("more", L(`${host.name} işlemleri`, `${host.name} actions`), (e) =>
-      menuUnder(e, [
-        { label: L("Yeni sekmede aç", "Open in new tab"), icon: "terminal", run: () => workspace.openTab(target) },
-        { label: L("Sağa böl", "Split right"), icon: "splitRight", run: () => workspace.openSplit(target, "row") },
-        { label: L("Aşağı böl", "Split down"), icon: "splitDown", run: () => workspace.openSplit(target, "col") },
-        "separator",
-        { label: L("Düzenle", "Edit"), icon: "edit", run: () => editHost(host) },
-        {
-          label: L("Çoğalt", "Duplicate"),
-          run: () => editHost({ ...structuredClone(host), id: "", name: `${host.name} (${L("kopya", "copy")})` }),
-        },
-      ])),
+    iconButton("more", L(`${host.name} işlemleri`, `${host.name} actions`), (e) => menuUnder(e, hostMenu(host))),
   );
   row.style.setProperty("--host", hostColor(host.color));
   return row;
+}
+
+function hostMenu(host: Host): MenuItem[] {
+  const target: Target = { kind: "ssh", host };
+  const split = workspace.hasTab;
+  return [
+    { label: L("Yeni sekmede aç", "Open in new tab"), icon: "terminal", run: () => workspace.openTab(target) },
+    { label: L("Sağa böl", "Split right"), icon: "splitRight", disabled: !split, run: () => workspace.openSplit(target, "row") },
+    { label: L("Aşağı böl", "Split down"), icon: "splitDown", disabled: !split, run: () => workspace.openSplit(target, "col") },
+    "separator",
+    { label: L("Düzenle", "Edit"), icon: "edit", run: () => editHost(host) },
+    {
+      label: L("Çoğalt", "Duplicate"),
+      run: () => editHost({ ...structuredClone(host), id: "", name: `${host.name} (${L("kopya", "copy")})` }),
+    },
+  ];
 }
 
 function quickOpen() {
@@ -317,12 +412,17 @@ function quickOpen() {
       name: l.name, hint: L("düzen", "layout"), icon: "layout", run: () => workspace.restore(l, hosts),
     })),
     { name: "OpenShift", hint: "oc debug / oc rsh", icon: "cluster", run: () => openOpenshift() },
+    { name: "Docker", hint: L("container kabuğu", "container shell"), icon: "container", run: () => openDocker() },
   ];
   palette(hosts, (t, where) => (where === "tab" ? workspace.openTab(t) : workspace.openSplit(t, where)), extras);
 }
 
 function openOpenshift() {
   openshiftDialog((t) => workspace.openTab(t));
+}
+
+function openDocker() {
+  dockerDialog((t) => workspace.openTab(t));
 }
 
 function layoutMenu(): MenuItem[] {
@@ -382,6 +482,8 @@ function openSettings() {
       settings = nextSettings;
       await changePrefs((p) => Object.assign(p, nextPrefs));
       drawShortcutHints();
+      applyLayout();
+      void applyFrame();
       touch();
       void refreshBitwarden();
       // Odak ayarlar düğmesinde kalırsa yazılan boşluk pencereyi yeniden açar.
@@ -400,6 +502,7 @@ async function reload() {
   try {
     hosts = await api.hosts();
     renderHosts();
+    if (!workspace.overlay.hidden) home.draw();
     workspace.updateHosts(hosts);
     await tunnels.reload();
   } catch (e) {
@@ -411,6 +514,7 @@ async function loadAll() {
   settings = await api.settings();
   prefs = normalize(await api.prefs(), settings.fontSize, WINDOWS);
   drawShortcutHints();
+  applyLayout();
   await reload();
   snippets.draw();
   touch();
@@ -469,7 +573,7 @@ function runAction(a: Action) {
     case "fontBigger": return changeFont(1);
     case "fontSmaller": return changeFont(-1);
     case "tools": return toggleTools();
-    case "sidebar": return void shell.classList.toggle("no-sidebar");
+    case "sidebar": return cards() ? showHome() : void shell.classList.toggle("no-sidebar");
     case "lock": return void lockVault();
   }
 }
@@ -576,6 +680,7 @@ async function showLock() {
       language,
     ),
   );
+  lockScreen.prepend(dragRegion(h("div", { class: "lock-bar" }, windowControls())));
   root.append(lockScreen);
   pw.focus();
 }
@@ -598,6 +703,17 @@ async function enter() {
 async function boot() {
   document.documentElement.lang = lang;
   applyUiTheme();
+  await applyFrame();
+  confirmClose(
+    () => workspace.hasSessions() || tunnels.activeCount() > 0,
+    () => ask(
+      L("Halat kapatılsın mı?", "Quit Halat?"),
+      L("Açık oturumlar ve tüneller kapanacak.", "Open sessions and tunnels will be closed."),
+      L("Kapat", "Quit"),
+      undefined,
+      true,
+    ),
+  );
   onThemeChange(() => workspace.applyPrefs());
   await api.setLanguage(lang);
   // Terminal hücre ölçümü için font önceden hazır olmalı.

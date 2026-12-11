@@ -96,6 +96,8 @@ pub struct Settings {
     pub oc_path: String,
     /// Boşsa uygulama veri klasöründeki `logs` kullanılır.
     pub log_dir: String,
+    /// Boşsa PATH içindeki `docker`, yoksa `podman` kullanılır.
+    pub docker_path: String,
 }
 
 impl Default for Settings {
@@ -108,6 +110,7 @@ impl Default for Settings {
             keepalive_secs: 30,
             oc_path: String::new(),
             log_dir: String::new(),
+            docker_path: String::new(),
         }
     }
 }
