@@ -79,7 +79,7 @@ jobs:
           npx tauri build --debug --no-bundle -- --locked
           mkdir -p shots
           scripts/e2e-gui.sh src-tauri/target/debug/halat shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure() && runner.os == 'Linux'
         with: { name: ekran-goruntuleri, path: shots/, retention-days: 5, if-no-files-found: ignore }
 
@@ -118,7 +118,7 @@ jobs:
           $img.Save("shots\windows.png")
           Stop-Process -Id $p.Id
           "Halat Windows'ta 20 saniye açık kaldı."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PACKAGE == 'true' && runner.os == 'Windows' && always()
         with: { name: windows-ekran, path: shots/, retention-days: 5, if-no-files-found: ignore }
       - name: Linux paketlerini dene
@@ -128,7 +128,7 @@ jobs:
           scripts/e2e-gui.sh /usr/bin/halat shots
           chmod +x out/*.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 scripts/e2e-gui.sh out/*.AppImage shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PACKAGE == 'true'
         with:
           name: halat-${{ runner.os }}
