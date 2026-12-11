@@ -98,6 +98,15 @@ pub fn fingerprint(id: &AgentIdentity) -> String {
     id.public_key().fingerprint(HashAlg::Sha256).to_string()
 }
 
+/// Yalnızca bağlanılabildiğini denetler, anahtar istemez. Kilitli Bitwarden anahtar istenince
+/// kendi penceresini öne getirip kilit açma ister; açılışta bunu tetiklememek gerekir.
+pub async fn probe(custom: &str) -> Status {
+    let result = tokio::time::timeout(Duration::from_secs(3), connect(custom))
+        .await
+        .unwrap_or_else(|_| Err(Error::msg(tr!("SSH agent yanıt vermedi", "The SSH agent did not respond"))));
+    Status { endpoint: endpoint(custom), keys: vec![], error: result.err().map(|e| e.to_string()) }
+}
+
 pub async fn status(custom: &str) -> Status {
     let list = async { Ok::<_, Error>(connect(custom).await?.request_identities().await?) };
     // Kilitli Bitwarden yanıt vermeden kullanıcıyı bekleyebilir; arayüzü bekletme.

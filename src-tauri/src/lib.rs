@@ -346,6 +346,12 @@ async fn agent_status(app: AppState<'_>) -> Result<agent::Status> {
 }
 
 #[tauri::command]
+async fn agent_probe(app: AppState<'_>) -> Result<agent::Status> {
+    let socket = app.vault().data()?.settings.agent_socket.clone();
+    Ok(agent::probe(&socket).await)
+}
+
+#[tauri::command]
 async fn bw_status(app: AppState<'_>) -> Result<bw::Status> {
     let path = app.bw_path()?;
     Ok(app.bw.lock().await.status(&path).await)
@@ -736,6 +742,7 @@ pub fn run() {
             prefs_get,
             prefs_save,
             agent_status,
+            agent_probe,
             bw_status,
             bw_login,
             bw_unlock,

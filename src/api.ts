@@ -201,7 +201,10 @@ export const api = {
   ocNamespaces: (context: string) => invoke<string[]>("oc_namespaces", { context }),
   ocPods: (context: string, namespace: string) => invoke<Pod[]>("oc_pods", { context, namespace }),
 
+  /** Anahtarları listeler. Kilitli Bitwarden'ı öne getirebilir; yalnızca kullanıcı isteyince çağır. */
   agentStatus: () => invoke<AgentStatus>("agent_status"),
+  /** Yalnızca bağlantıyı denetler; Bitwarden'ı uyandırmaz. */
+  agentProbe: () => invoke<AgentStatus>("agent_probe"),
   bwStatus: () => invoke<BwStatus>("bw_status"),
   bwLogin: (email: string, password: string, code: string | null) =>
     invoke<void>("bw_login", { email, password, code }),

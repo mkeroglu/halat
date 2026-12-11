@@ -20,6 +20,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(
     else el.setAttribute(k, v === true ? "" : String(v));
   }
   el.append(...children.filter((c): c is globalThis.Node | string => !!c));
+  // Chromium boş zorunlu alanın üstünde fare durunca "Please fill out this field" gösterir.
+  // Hata zaten formun altında yazılıyor; boş title bu ipucunu kapatır.
+  if ("required" in el && el.required && !el.hasAttribute("title")) el.setAttribute("title", "");
   return el;
 }
 

@@ -381,23 +381,27 @@ function agentDetail(auth: Extract<Auth, { kind: "agent" }>, set: (a: Auth) => v
     el.append(h("option", { value: auth.fingerprint }, auth.fingerprint));
     el.value = auth.fingerprint;
   }
-  const hint = h("small", {}, L("Agent'a bakılıyor", "Checking the agent"));
-  api.agentStatus().then(
-    (s) => {
-      for (const k of s.keys) {
-        const label = `${k.comment || L("Adsız anahtar", "Unnamed key")} (${k.algorithm})`;
-        const known = [...el.options].find((o) => o.value === k.fingerprint);
-        if (known) known.textContent = label;
-        else el.append(h("option", { value: k.fingerprint }, label));
-      }
-      hint.textContent = s.error ?? L(
-        `${s.keys.length} anahtar bulundu. Çok anahtarın varsa birini seçmek sunucunun deneme sınırına takılmanı önler.`,
-        `${s.keys.length} key(s) found. If you have many, choosing one avoids the server's attempt limit.`,
-      );
-    },
-    (e) => (hint.textContent = errorText(e)),
-  );
-  return h("label", { class: "field" }, h("span", {}, L("Anahtar", "Key")), el, hint);
+  const hint = h("small", {}, L(
+    "Çok anahtarın varsa birini seçmek sunucunun deneme sınırına takılmanı önler.",
+    "If you have many keys, choosing one avoids the server's attempt limit.",
+  ));
+  // Anahtar listesi yalnızca istenince alınır: kilitli Bitwarden kendi penceresini öne getirir.
+  const load = h("button", {
+    class: "btn small",
+    type: "button",
+    onclick: () =>
+      void busy(load, async () => {
+        const s = await api.agentStatus();
+        for (const k of s.keys) {
+          const label = `${k.comment || L("Adsız anahtar", "Unnamed key")} (${k.algorithm})`;
+          const known = [...el.options].find((o) => o.value === k.fingerprint);
+          if (known) known.textContent = label;
+          else el.append(h("option", { value: k.fingerprint }, label));
+        }
+        hint.textContent = s.error ?? L(`${s.keys.length} anahtar bulundu.`, `${s.keys.length} key(s) found.`);
+      }, (m) => (hint.textContent = m)),
+  }, L("Anahtarları getir", "Load keys"));
+  return h("div", { class: "field" }, h("span", {}, L("Anahtar", "Key")), h("div", { class: "row" }, el, load), hint);
 }
 
 function bitwardenDetail(auth: Extract<Auth, { kind: "bitwarden" }>, set: (a: Auth) => void) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+Fixes found while testing 0.4.0 on Windows:
+- Halat no longer brings a locked Bitwarden window to the front. Before, it asked the SSH agent for its key list at startup and when opening the host form, so Bitwarden showed its unlock window and took the keyboard. Halat now only checks the connection at startup, and the host form lists keys when you click **Load keys**.
+- The lock screen no longer shows "Please fill out this field" when the mouse rests over the password field.
+
 ## 0.4.0
 
 **Copying in tmux, vim and Claude Code**

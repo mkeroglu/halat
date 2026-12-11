@@ -525,8 +525,9 @@ async function refreshBitwarden() {
   const offline = L("Agent: bağlı değil", "Agent: not connected");
   agentChip.textContent = L("Agent: bakılıyor", "Agent: checking");
   bwChip.textContent = "";
-  const agent = api.agentStatus().then(
-    (s) => (agentChip.textContent = s.error ? offline : L(`Agent: ${s.keys.length} anahtar`, `Agent: ${s.keys.length} key(s)`)),
+  // Anahtar sayısı için agent'a sorulmaz: kilitli Bitwarden kendi penceresini öne getirirdi.
+  const agent = api.agentProbe().then(
+    (s) => (agentChip.textContent = s.error ? offline : L("Agent: bağlı", "Agent: connected")),
     () => (agentChip.textContent = offline),
   );
   const cli = api.bwStatus().then(
