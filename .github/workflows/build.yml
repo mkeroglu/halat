@@ -102,6 +102,25 @@ jobs:
           fi
           collect | xargs -0 -I{} cp {} out/
           ls -la out
+      - name: Windows'ta aç ve ekran görüntüsü al
+        if: env.PACKAGE == 'true' && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $env:HALAT_DATA_DIR = "$env:RUNNER_TEMP\halat-data"
+          $p = Start-Process -FilePath out\Halat-portable-x64.exe -PassThru
+          Start-Sleep 20
+          if ($p.HasExited) { throw "Halat açıldıktan sonra kapandı (çıkış kodu $($p.ExitCode))" }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $img.Save("shots\windows.png")
+          Stop-Process -Id $p.Id
+          "Halat Windows'ta 20 saniye açık kaldı."
+      - uses: actions/upload-artifact@v4
+        if: env.PACKAGE == 'true' && runner.os == 'Windows' && always()
+        with: { name: windows-ekran, path: shots/, retention-days: 5, if-no-files-found: ignore }
       - name: Linux paketlerini dene
         if: env.PACKAGE == 'true' && runner.os == 'Linux'
         run: |
