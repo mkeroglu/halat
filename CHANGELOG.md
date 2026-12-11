@@ -16,6 +16,7 @@
 
 **Other**
 - Halat asks before quitting while sessions or tunnels are open.
+- Security updates: serde_json 1.0.157 (RUSTSEC-2026-0649, -0650, -0659) and p521 0.14.1 (RUSTSEC-2026-0662).
 
 ## 0.3.0
 
