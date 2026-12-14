@@ -1,16 +1,21 @@
 mod agent;
 mod bw;
+mod diag;
 mod docker;
 mod error;
 mod i18n;
 mod local;
 mod model;
 mod oc;
+mod proxy;
 mod remote;
+mod serial;
 mod session;
 mod sftp;
 mod ssh;
 mod ssh_config;
+mod sshkey;
+mod telnet;
 mod tunnel;
 mod vault;
 
@@ -506,6 +511,93 @@ async fn pick_folder(handle: AppHandle) -> Option<PathBuf> {
 }
 
 #[tauri::command]
+async fn pick_save(handle: AppHandle, name: String) -> Option<PathBuf> {
+    let (tx, rx) = oneshot::channel();
+    let mut dialog = handle.dialog().file().set_file_name(&name);
+    if let Some(ssh) = std::env::home_dir().map(|h| h.join(".ssh")).filter(|d| d.is_dir()) {
+        dialog = dialog.set_directory(ssh);
+    }
+    dialog.save_file(move |p| drop(tx.send(p.and_then(to_path))));
+    rx.await.ok().flatten()
+}
+
+// ---- SSH anahtarları ----
+
+#[tauri::command]
+async fn key_generate(path: PathBuf, comment: String, passphrase: String) -> Result<sshkey::Generated> {
+    let passphrase = zeroize::Zeroizing::new(passphrase);
+    tauri::async_runtime::spawn_blocking(move || sshkey::generate(&path, &comment, &passphrase))
+        .await
+        .map_err(|e| Error::msg(e.to_string()))?
+}
+
+#[tauri::command]
+fn key_read_public(path: PathBuf) -> Result<String> {
+    sshkey::read_public(&path)
+}
+
+#[tauri::command]
+async fn key_install(app: AppState<'_>, id: u32, public: String) -> Result<bool> {
+    let conn = app.sessions.conn(id)?;
+    let added = sshkey::install(&conn, &public).await?;
+    diag::log("info", if added { "açık anahtar sunucuya eklendi" } else { "açık anahtar sunucuda zaten vardı" });
+    Ok(added)
+}
+
+#[tauri::command]
+fn serial_ports() -> Vec<String> {
+    serial::ports()
+}
+
+// ---- Tanı ----
+
+#[tauri::command]
+fn diag_log(level: String, message: String) {
+    let level = if matches!(level.as_str(), "error" | "warn" | "info") { level } else { "info".into() };
+    diag::log(&level, &format!("arayüz: {message}"));
+}
+
+/// Destek için kopyalanacak metin. Sır, adres ya da kullanıcı adı içermez.
+#[tauri::command]
+fn diagnostics(app: AppState) -> String {
+    let mut out = vec![
+        format!("Halat {}", env!("CARGO_PKG_VERSION")),
+        format!("OS: {} {} ({})", std::env::consts::OS, std::env::consts::ARCH, std::env::consts::FAMILY),
+        format!("WebView: {}", tauri::webview_version().unwrap_or_else(|_| "?".into())),
+    ];
+    if let Ok(d) = app.vault().data() {
+        let count = |p: model::Protocol| d.hosts.iter().filter(|h| h.protocol == p).count();
+        let s = &d.settings;
+        let scheme = |u: &str| u.split_once("://").map(|(s, _)| s.to_owned()).unwrap_or_else(|| "yok/none".into());
+        out.push(format!(
+            "Hosts: ssh {} telnet {} serial {} · tunnels {}",
+            count(model::Protocol::Ssh),
+            count(model::Protocol::Telnet),
+            count(model::Protocol::Serial),
+            d.tunnels.len()
+        ));
+        out.push(format!(
+            "Agent: {} · bw path set: {} · proxy: {} · keepalive {}s",
+            agent::endpoint(&s.agent_socket).map(|e| e.source).unwrap_or("none"),
+            !s.bw_path.trim().is_empty(),
+            scheme(&s.proxy),
+            s.keepalive_secs
+        ));
+    } else {
+        out.push("Vault: locked".into());
+    }
+    out.push(String::new());
+    out.push(format!("--- {} ---", diag::path().map(|p| p.display().to_string()).unwrap_or_default()));
+    out.push(diag::tail(150));
+    out.join("\n")
+}
+
+#[tauri::command]
+fn diag_folder() -> Option<PathBuf> {
+    diag::path().and_then(|p| p.parent()).map(|p| p.to_owned())
+}
+
+#[tauri::command]
 async fn pick_files(handle: AppHandle) -> Vec<PathBuf> {
     let (tx, rx) = oneshot::channel();
     handle.dialog().file().pick_files(move |p| drop(tx.send(p)));
@@ -645,11 +737,25 @@ async fn ssh_open(
 ) -> Result<u32> {
     let host = app.vault().data()?.hosts.iter().find(|h| h.id == host_id).cloned();
     let host = host.ok_or_else(not_found)?;
+    let proxy = app.vault().data()?.settings.proxy.clone();
     let app = app.inner().clone();
     let ui = app.ui(events, data);
     let (id, rx) = app.sessions.open(&ui);
+    if host.protocol == model::Protocol::Serial {
+        if let Err(e) = serial::open(app.sessions.clone(), id, &host, rx, ui) {
+            app.sessions.remove(id);
+            return Err(e);
+        }
+        return Ok(id);
+    }
     tauri::async_runtime::spawn(async move {
-        ssh::run(app.clone(), id, host, rx, ui, (cols, rows)).await;
+        match host.protocol {
+            model::Protocol::Telnet => {
+                let proxy = if host.proxy.trim().is_empty() { proxy } else { host.proxy.clone() };
+                telnet::run(host, proxy, rx, ui, (cols, rows)).await
+            }
+            _ => ssh::run(app.clone(), id, host, rx, ui, (cols, rows)).await,
+        }
         app.sessions.remove(id);
         app.stats.lock().unwrap().remove(&id);
         app.sftp.forget(id).await;
@@ -719,6 +825,7 @@ pub fn run() {
                 Some(d) => PathBuf::from(d),
                 None => app.path().app_data_dir()?,
             };
+            diag::init(dir.join("logs"));
             app.manage(Arc::new(App::new(dir)));
             Ok(())
         })
@@ -767,6 +874,14 @@ pub fn run() {
             transfer_cancel,
             pick_folder,
             pick_files,
+            pick_save,
+            key_generate,
+            key_read_public,
+            key_install,
+            serial_ports,
+            diag_log,
+            diagnostics,
+            diag_folder,
             stats_start,
             stats_stop,
             record_start,

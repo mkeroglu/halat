@@ -22,6 +22,7 @@ use crate::{
     bw::Secret,
     error::{Error, Result},
     model::{Auth, Host},
+    proxy,
     session::{Cmd, Event, Field, Ui},
     tr, tunnel, App,
 };
@@ -40,6 +41,8 @@ pub struct Client {
     target: String,
     /// Uzak tünelde gelen bağlantıların iletileceği yerel adres
     forward_to: Option<(String, u16)>,
+    /// Agent iletimi açıksa agent adresi. Yalnızca hedef sunucu için dolu.
+    agent: Option<String>,
 }
 
 /// Jump host'lar dahil kurulu bağlantı. Son eleman hedef sunucudur.
@@ -97,6 +100,30 @@ impl client::Handler for Client {
         Ok(true)
     }
 
+    /// Sunucudaki `ssh` komutu anahtar isteyince yerel agent'a iletilir. İstemediysek reddedilir.
+    async fn server_channel_open_agent_forward(
+        &mut self,
+        channel: Channel<Msg>,
+        reply: ChannelOpenHandle,
+        _session: &mut client::Session,
+    ) -> Result<()> {
+        let Some(socket) = self.agent.clone() else {
+            reply.reject(ChannelOpenFailure::AdministrativelyProhibited).await;
+            return Ok(());
+        };
+        tokio::spawn(async move {
+            match agent::raw(&socket).await {
+                Ok(mut agent) => {
+                    reply.accept().await;
+                    let mut stream = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut stream, &mut agent).await;
+                }
+                Err(_) => reply.reject(ChannelOpenFailure::ConnectFailed).await,
+            }
+        });
+        Ok(())
+    }
+
     /// Yalnızca istediğimiz uzak tünelin bağlantıları kabul edilir.
     async fn server_channel_open_forwarded_tcpip(
         &mut self,
@@ -140,7 +167,7 @@ pub async fn run(
         };
         let conn = Arc::new(conn);
         app.sessions.set_conn(id, conn.clone());
-        let result = shell(&conn, rx, &ui, size, &host.startup).await;
+        let result = shell(&conn, rx, &ui, size, &host).await;
         conn.close().await;
         result
     }
@@ -198,8 +225,15 @@ pub fn route(hosts: &[Host], target: &Host) -> Result<Vec<Host>> {
 }
 
 async fn establish(app: &Arc<App>, host: &Host, ui: &Ui, mut forward_to: Option<(String, u16)>) -> Result<Conn> {
-    let path = route(&app.vault().data()?.hosts, host)?;
+    let (path, settings) = {
+        let vault = app.vault();
+        let data = vault.data()?;
+        (route(&data.hosts, host)?, data.settings.clone())
+    };
     let last = path.len() - 1;
+    // Vekil yalnızca ilk sunucuya bağlanırken kullanılır; sonrası SSH içinden gider.
+    let first = &path[0];
+    let proxy = proxy::parse(if first.proxy.trim().is_empty() { &settings.proxy } else { &first.proxy })?;
     let mut conn = Conn { chain: vec![] };
     for (i, hop) in path.iter().enumerate() {
         let mut ui = ui.clone();
@@ -210,7 +244,8 @@ async fn establish(app: &Arc<App>, host: &Host, ui: &Ui, mut forward_to: Option<
         let name = if last > 0 { format!("{} ({}/{})", hop.name, i + 1, last + 1) } else { target.clone() };
         ui.status(tr!("Bağlanılıyor: {name}", "Connecting: {name}"));
         let forward = if i == last { forward_to.take() } else { None };
-        let client = Client { app: app.clone(), ui: ui.clone(), target: target.clone(), forward_to: forward };
+        let agent = (i == last && hop.forward_agent).then(|| settings.agent_socket.clone());
+        let client = Client { app: app.clone(), ui: ui.clone(), target: target.clone(), forward_to: forward, agent };
 
         let timed_out =
             || Error::msg(tr!("{target} yanıt vermedi (zaman aşımı)", "{target} did not respond (timed out)"));
@@ -219,11 +254,7 @@ async fn establish(app: &Arc<App>, host: &Host, ui: &Ui, mut forward_to: Option<
         let address = hop.address.trim();
         let mut handle = match conn.chain.last() {
             None => {
-                let socket = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect((address, hop.port)))
-                    .await
-                    .map_err(|_| timed_out())?
-                    .map_err(|e| failed(e.to_string()))?;
-                let _ = socket.set_nodelay(true);
+                let socket = proxy::connect(proxy.as_ref(), address, hop.port).await?;
                 handshake(app, hop, socket, client).await?
             }
             Some(via) => {
@@ -288,7 +319,21 @@ async fn authenticate(h: &mut Handle<Client>, app: &Arc<App>, host: &Host, ui: &
                 Error::msg(tr!("Anahtar dosyası okunamadı ({path}): {e}", "Could not read the key file ({path}): {e}"))
             })?);
             let key = decode_key(&pem, path, ui).await?;
-            let r = with_key(h, &user, key).await?;
+            // OpenSSH gibi: anahtarın yanında sertifika varsa (id_ed25519-cert.pub) onunla giriş yapılır.
+            let cert_path = format!("{path}-cert.pub");
+            let r = if std::path::Path::new(&cert_path).exists() {
+                let cert = russh::keys::load_openssh_certificate(&cert_path).map_err(|e| {
+                    Error::msg(tr!(
+                        "Sertifika okunamadı ({cert_path}): {e}",
+                        "Could not read the certificate ({cert_path}): {e}"
+                    ))
+                })?;
+                ui.status(tr!("Sertifikayla kimlik doğrulanıyor", "Authenticating with certificate"));
+                let hash = rsa_hash(h, key.algorithm().is_rsa()).await?;
+                h.authenticate_openssh_cert(&user, PrivateKeyWithHashAlg::new(Arc::new(key), hash), cert).await?
+            } else {
+                with_key(h, &user, key).await?
+            };
             finish(h, &user, r, None, ui).await
         }
         Auth::Bitwarden { item_id, item_name } => {
@@ -507,9 +552,13 @@ async fn shell(
     mut rx: mpsc::UnboundedReceiver<Cmd>,
     ui: &Ui,
     (cols, rows): (u16, u16),
-    startup: &str,
+    host: &Host,
 ) -> Result<Option<String>> {
+    let startup = host.startup.as_str();
     let mut ch = conn.handle().channel_open_session().await?;
+    if host.forward_agent {
+        ch.agent_forward(false).await?;
+    }
     ch.request_pty(true, "xterm-256color", cols.into(), rows.into(), 0, 0, &[]).await?;
     ch.request_shell(true).await?;
     let _ = ui.events.send(Event::Connected);
@@ -552,6 +601,25 @@ mod tests {
         assert!(!is_password_prompt("One-time password: ", false));
         assert!(!is_password_prompt("OTP password", false));
         assert!(!is_password_prompt("Password: ", true));
+    }
+
+    /// russh özellikleri bir güncellemede düşerse eski sunuculara bağlanılamaz; bunu yakala.
+    #[test]
+    fn legacy_and_modern_algorithms_are_compiled_in() {
+        let p = russh::Preferred::default();
+        let names = |v: &[_]| v.iter().map(|x: &russh::kex::Name| x.as_ref().to_owned()).collect::<Vec<_>>();
+        let kex = names(&p.kex);
+        for k in ["curve25519-sha256", "mlkem768x25519-sha256", "diffie-hellman-group14-sha256"] {
+            assert!(kex.iter().any(|x| x == k), "{k} yok: {kex:?}");
+        }
+        let ciphers: Vec<String> = p.cipher.iter().map(|c| c.as_ref().to_owned()).collect();
+        for c in ["chacha20-poly1305@openssh.com", "aes256-gcm@openssh.com", "aes256-ctr", "aes128-ctr"] {
+            assert!(ciphers.iter().any(|x| x == c), "{c} yok: {ciphers:?}");
+        }
+        let keys: Vec<String> = p.key.iter().map(|k| k.to_string()).collect();
+        for k in ["ssh-ed25519", "ecdsa-sha2-nistp256", "rsa-sha2-512"] {
+            assert!(keys.iter().any(|x| x == k), "{k} yok: {keys:?}");
+        }
     }
 
     #[test]

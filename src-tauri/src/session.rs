@@ -179,6 +179,10 @@ impl Ui {
     }
 
     pub fn closed(&self, reason: Option<String>) {
+        if let Some(r) = &reason {
+            let context = if self.context.is_empty() { String::new() } else { format!("{}: ", self.context) };
+            crate::diag::log("warn", &format!("oturum kapandı: {context}{r}"));
+        }
         let _ = self.events.send(Event::Closed { reason });
     }
 

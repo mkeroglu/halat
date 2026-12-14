@@ -267,6 +267,10 @@ mod tests {
             startup: String::new(),
             keepalive_secs: None,
             overrides: Default::default(),
+            protocol: Default::default(),
+            baud: 0,
+            forward_agent: false,
+            proxy: String::new(),
         }
     }
 

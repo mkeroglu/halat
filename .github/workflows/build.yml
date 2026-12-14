@@ -20,8 +20,8 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: npm audit --audit-level=high
       - run: cargo install cargo-audit --locked
@@ -43,8 +43,8 @@ jobs:
     defaults:
       run: { shell: bash }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -79,7 +79,7 @@ jobs:
           npx tauri build --debug --no-bundle -- --locked
           mkdir -p shots
           scripts/e2e-gui.sh src-tauri/target/debug/halat shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure() && runner.os == 'Linux'
         with: { name: ekran-goruntuleri, path: shots/, retention-days: 5, if-no-files-found: ignore }
 
@@ -118,7 +118,7 @@ jobs:
           $img.Save("shots\windows.png")
           Stop-Process -Id $p.Id
           "Halat Windows'ta 20 saniye açık kaldı."
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PACKAGE == 'true' && runner.os == 'Windows' && always()
         with: { name: windows-ekran, path: shots/, retention-days: 5, if-no-files-found: ignore }
       - name: Linux paketlerini dene
@@ -128,7 +128,7 @@ jobs:
           scripts/e2e-gui.sh /usr/bin/halat shots
           chmod +x out/*.AppImage
           APPIMAGE_EXTRACT_AND_RUN=1 scripts/e2e-gui.sh out/*.AppImage shots
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: env.PACKAGE == 'true'
         with:
           name: halat-${{ runner.os }}
@@ -144,8 +144,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: out
           # Yalnızca paketler; ekran görüntüleri Release'e girmesin.

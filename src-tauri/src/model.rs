@@ -22,6 +22,17 @@ pub enum Auth {
     Password,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Protocol {
+    #[default]
+    Ssh,
+    /// Şifresiz; yalnızca ağ cihazları ve eski sistemler için.
+    Telnet,
+    /// Adres aygıttır (COM3, /dev/ttyUSB0), hız `baud`.
+    Serial,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Host {
@@ -50,6 +61,17 @@ pub struct Host {
     /// Görünüm ve güvenlik ayarları. Yalnızca arayüz yorumlar.
     #[serde(default)]
     pub overrides: Value,
+    #[serde(default)]
+    pub protocol: Protocol,
+    /// Seri port hızı
+    #[serde(default)]
+    pub baud: u32,
+    /// Agent'ı sunucuya iletir (ssh -A). Sunucunun root'u anahtarlarını kullanabilir; yalnızca güvendiğin sunucuda aç.
+    #[serde(default)]
+    pub forward_agent: bool,
+    /// Boşsa genel ayar; "direct" = vekil kullanma.
+    #[serde(default)]
+    pub proxy: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -98,6 +120,8 @@ pub struct Settings {
     pub log_dir: String,
     /// Boşsa PATH içindeki `docker`, yoksa `podman` kullanılır.
     pub docker_path: String,
+    /// socks5://... ya da http://... ; boşsa doğrudan bağlanılır.
+    pub proxy: String,
 }
 
 impl Default for Settings {
@@ -111,6 +135,7 @@ impl Default for Settings {
             oc_path: String::new(),
             log_dir: String::new(),
             docker_path: String::new(),
+            proxy: String::new(),
         }
     }
 }

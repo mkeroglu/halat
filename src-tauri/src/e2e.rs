@@ -73,10 +73,15 @@ impl Lab {
     }
 
     fn sshd(&mut self, port: u16, host_key: &str) {
+        self.sshd_with(port, host_key, "");
+    }
+
+    fn sshd_with(&mut self, port: u16, host_key: &str, extra: &str) {
         // Root çalıştırıyorsa sshd bu klasörü ister.
         let _ = std::fs::create_dir_all("/run/sshd");
         let config = format!(
-            "Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\n\
+            // sshd aynı ayarın ilk değerini kullanır: ek ayarlar önce gelsin.
+            "{extra}Port {port}\nListenAddress 127.0.0.1\nHostKey {}\nAuthorizedKeysFile {}\nStrictModes no\nUsePAM no\n\
              PasswordAuthentication no\nPermitRootLogin yes\nAllowTcpForwarding yes\nPidFile none\n\
              Subsystem sftp internal-sftp\n",
             self.at(host_key),
@@ -567,4 +572,166 @@ async fn two_factor_password_never_reaches_the_otp_prompt() {
         assert_eq!(asked.iter().filter(|l| l.contains("Verification")).count(), 1, "{asked:?}");
         assert_eq!(asked.iter().filter(|l| *l == "Parola" || *l == "Password").count(), 1, "{asked:?}");
     }
+}
+
+/// Bir HTTP CONNECT vekili: kaç bağlantı geçtiğini sayar.
+async fn http_proxy() -> (u16, Arc<std::sync::atomic::AtomicUsize>) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let count = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let seen = count.clone();
+    tokio::spawn(async move {
+        while let Ok((s, _)) = l.accept().await {
+            let seen = seen.clone();
+            tokio::spawn(async move {
+                let mut r = BufReader::new(s);
+                let mut line = String::new();
+                r.read_line(&mut line).await.unwrap();
+                let target = line.split_whitespace().nth(1).unwrap().to_owned();
+                loop {
+                    let mut l = String::new();
+                    r.read_line(&mut l).await.unwrap();
+                    if l == "\r\n" {
+                        break;
+                    }
+                }
+                let mut s = r.into_inner();
+                let mut up = TcpStream::connect(target).await.unwrap();
+                seen.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                s.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await.unwrap();
+                let _ = tokio::io::copy_bidirectional(&mut s, &mut up).await;
+            });
+        }
+    });
+    (port, count)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn certificate_proxy_agent_forwarding_and_key_install() {
+    let mut lab = Lab::new();
+    // Kullanıcı sertifikası: user2 authorized_keys'te yok, yalnızca CA imzasıyla girebilir.
+    sh("ssh-keygen", &["-qt", "ed25519", "-N", "", "-C", "ca", "-f", &lab.at("ca")]);
+    sh("ssh-keygen", &["-qt", "ed25519", "-N", "", "-C", "user2", "-f", &lab.at("user2")]);
+    sh("ssh-keygen", &["-q", "-s", &lab.at("ca"), "-I", "halat", "-n", &lab.user.clone(), &lab.at("user2.pub")]);
+    let home = std::env::var("HOME").unwrap();
+    let port = free_port();
+    let extra = format!("TrustedUserCAKeys {}\nAllowAgentForwarding yes\n", lab.at("ca.pub"));
+    lab.sshd_with(
+        port,
+        "host",
+        &extra.replace(
+            "TrustedUserCAKeys",
+            &format!("AuthorizedKeysFile {} {home}/.ssh/authorized_keys\nTrustedUserCAKeys", lab.at("authorized_keys")),
+        ),
+    );
+
+    let sock = lab.at("agent.sock");
+    lab.children.push(Command::new("ssh-agent").args(["-D", "-a", &sock]).stdout(Stdio::null()).spawn().unwrap());
+    for _ in 0..50 {
+        if Path::new(&sock).exists() {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(Command::new("ssh-add")
+        .args(["-q", &lab.at("user")])
+        .env("SSH_AUTH_SOCK", &sock)
+        .status()
+        .unwrap()
+        .success());
+    let (proxy_port, proxied) = http_proxy().await;
+    lab.app
+        .vault()
+        .update(|d| {
+            d.settings.agent_socket = sock.clone();
+            d.settings.proxy = format!("http://127.0.0.1:{proxy_port}");
+            Ok(())
+        })
+        .unwrap();
+
+    // Sertifika + genel vekil + agent iletimi
+    let mut host = lab.host("sertifika", port, "", serde_json::json!({"kind": "keyFile", "path": lab.at("user2")}));
+    host.forward_agent = true;
+    let (id, mut events, out) = lab.open(host).await;
+    assert_eq!(proxied.load(std::sync::atomic::Ordering::SeqCst), 1, "bağlantı vekilden geçmeli");
+    lab.app.sessions.send(id, Cmd::Data(b"ssh-add -l\r".to_vec()));
+    wait_output(&out, "user (ED25519)").await;
+
+    // Anahtar üret, sunucuya ekle; ikinci kez eklenmesin.
+    let backup = std::fs::read_to_string(format!("{home}/.ssh/authorized_keys")).ok();
+    let key = crate::sshkey::generate(&lab.dir.path().join("yeni"), "yeni@halat", "").unwrap();
+    let conn = lab.app.sessions.conn(id).unwrap();
+    let first = crate::sshkey::install(&conn, &key.public).await;
+    let second = crate::sshkey::install(&conn, &key.public).await;
+    lab.app.sessions.send(id, Cmd::Data(b"exit\r".to_vec()));
+    wait_closed(&mut events).await;
+    lab.app.sessions.remove(id);
+
+    // Yeni anahtarla, vekil kapalı ("direct") ve agent iletimi olmadan bağlan.
+    let mut host = lab.host("yeni", port, "", serde_json::json!({"kind": "keyFile", "path": key.path}));
+    host.proxy = "direct".into();
+    let result = async {
+        let (id, _events, out) = lab.open(host).await;
+        lab.app.sessions.send(id, Cmd::Data(b"echo \"sock:${SSH_AUTH_SOCK:-yok}\"\r".to_vec()));
+        wait_output(&out, "sock:yok").await;
+        lab.app.sessions.remove(id);
+    };
+    tokio::time::timeout(Duration::from_secs(20), result).await.expect("yeni anahtarla bağlanılamadı");
+    match backup {
+        Some(b) => std::fs::write(format!("{home}/.ssh/authorized_keys"), b).unwrap(),
+        None => {
+            let _ = std::fs::remove_file(format!("{home}/.ssh/authorized_keys"));
+        }
+    }
+    assert!(first.unwrap(), "ilk eklemede eklenmeli");
+    assert!(!second.unwrap(), "aynı anahtar ikinci kez eklenmemeli");
+    assert_eq!(proxied.load(std::sync::atomic::Ordering::SeqCst), 1, "direct ayarı vekili atlamalı");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn telnet_negotiates_window_size_and_echoes() {
+    let lab = Lab::new();
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = l.local_addr().unwrap().port();
+    let (tx, mut got) = mpsc::unbounded_channel::<Vec<u8>>();
+    tokio::spawn(async move {
+        let (mut s, _) = l.accept().await.unwrap();
+        // DO NAWS, WILL ECHO, sonra istem
+        s.write_all(&[255, 253, 31, 255, 251, 1]).await.unwrap();
+        s.write_all(b"login: ").await.unwrap();
+        let mut buf = [0u8; 256];
+        loop {
+            let n = s.read(&mut buf).await.unwrap();
+            if n == 0 {
+                break;
+            }
+            tx.send(buf[..n].to_vec()).unwrap();
+            if buf[..n].windows(2).any(|w| w == b"\r\0") {
+                s.write_all(b"\r\nhos geldin\r\n").await.unwrap();
+                break;
+            }
+        }
+    });
+    let host: Host = serde_json::from_value(serde_json::json!({
+        "name": "t", "address": "127.0.0.1", "port": port, "user": "", "auth": {"kind": "password"}, "protocol": "telnet"
+    }))
+    .unwrap();
+    let (ui, mut events, out) = lab.ui();
+    let (id, rx) = lab.app.sessions.open(&ui);
+    tokio::spawn(crate::telnet::run(host, String::new(), rx, ui, (100, 30)));
+    wait_connected(&mut events).await;
+    wait_output(&out, "login: ").await;
+    lab.app.sessions.send(id, Cmd::Data(b"admin\r".to_vec()));
+    wait_output(&out, "hos geldin").await;
+    let mut sent = vec![];
+    while let Ok(b) = got.try_recv() {
+        sent.extend(b);
+    }
+    assert!(sent.windows(9).any(|w| w == [255, 250, 31, 0, 100, 0, 30, 255, 240]), "pencere boyutu: {sent:?}");
+    assert!(sent.windows(3).any(|w| w == [255, 253, 1]), "ECHO kabul edilmeli");
+    assert!(sent.windows(7).any(|w| w == b"admin\r\0"));
+    assert_eq!(wait_closed(&mut events).await, "", "sunucu kapatınca oturum sessizce biter");
 }

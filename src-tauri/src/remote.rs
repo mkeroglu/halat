@@ -113,6 +113,31 @@ pub async fn stats(conn: &Conn, out: IpcChannel<Stats>, stop: tokio::sync::onesh
     Ok(())
 }
 
+/// Kısa bir komut çalıştırır; (çıktı, çıkış kodu) döner.
+pub async fn exec(conn: &Conn, command: &str) -> Result<(String, Option<u32>)> {
+    let mut ch = conn.handle().channel_open_session().await?;
+    ch.exec(true, command).await?;
+    let (mut out, mut code) = (Vec::new(), None);
+    let read = async {
+        while let Some(msg) = ch.wait().await {
+            match msg {
+                ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
+                    out.extend_from_slice(&data);
+                    if out.len() > EXEC_LIMIT {
+                        break;
+                    }
+                }
+                ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status),
+                _ => {}
+            }
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(20), read)
+        .await
+        .map_err(|_| Error::msg(tr!("Sunucu komuta yanıt vermedi", "The server did not answer the command")))?;
+    Ok((String::from_utf8_lossy(&out).trim().to_owned(), code))
+}
+
 pub async fn cwd(conn: &Conn) -> Result<String> {
     let fail = || {
         Error::msg(tr!(

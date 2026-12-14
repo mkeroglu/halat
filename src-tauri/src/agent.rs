@@ -28,6 +28,8 @@ pub struct Endpoint {
 
 #[derive(Serialize)]
 pub struct KeyInfo {
+    /// OpenSSH açık anahtar satırı (sunucuya eklemek için)
+    pub public: String,
     pub comment: String,
     pub algorithm: String,
     pub fingerprint: String,
@@ -94,6 +96,15 @@ pub async fn connect(custom: &str) -> Result<Client> {
     })
 }
 
+/// Agent iletimi için ham bağlantı: baytlar olduğu gibi aktarılır.
+pub async fn raw(custom: &str) -> std::io::Result<Box<dyn AgentStream + Send + Unpin>> {
+    let ep = endpoint(custom).ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
+    #[cfg(unix)]
+    return Ok(Box::new(tokio::net::UnixStream::connect(&ep.path).await?));
+    #[cfg(windows)]
+    return Ok(Box::new(tokio::net::windows::named_pipe::ClientOptions::new().open(&ep.path)?));
+}
+
 pub fn fingerprint(id: &AgentIdentity) -> String {
     id.public_key().fingerprint(HashAlg::Sha256).to_string()
 }
@@ -120,6 +131,7 @@ pub async fn status(custom: &str) -> Status {
         Ok(ids) => (
             ids.iter()
                 .map(|id| KeyInfo {
+                    public: id.public_key().to_openssh().unwrap_or_default(),
                     comment: id.comment().to_owned(),
                     algorithm: id.public_key().algorithm().to_string(),
                     fingerprint: fingerprint(id),
