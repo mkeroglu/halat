@@ -24,7 +24,6 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | aho-corasick | 1.1.5 | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick |
 | Rust | alloc-no-stdlib | 3.0.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
 | Rust | alloc-stdlib | 0.3.0 | BSD-3-Clause | https://github.com/dropbox/rust-alloc-no-stdlib |
-| Rust | android_system_properties | 0.1.6 | MIT OR Apache-2.0 | https://github.com/nical/android_system_properties |
 | Rust | anyhow | 1.0.105 | MIT OR Apache-2.0 | https://github.com/dtolnay/anyhow |
 | Rust | arboard | 3.7.0 | MIT OR Apache-2.0 | https://github.com/1Password/arboard |
 | Rust | argon2 | 0.6.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/password-hashes |
@@ -33,10 +32,10 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | async-executor | 1.14.1 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-executor |
 | Rust | async-io | 2.6.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-io |
 | Rust | async-lock | 3.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-lock |
-| Rust | async-process | 2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-process |
+| Rust | async-process | 2.6.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-process |
 | Rust | async-recursion | 1.2.0 | MIT OR Apache-2.0 | https://github.com/dcchut/async-recursion |
-| Rust | async-signal | 0.2.14 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-signal |
-| Rust | async-task | 4.7.1 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-task |
+| Rust | async-signal | 0.2.15 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-signal |
+| Rust | async-task | 4.8.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/async-task |
 | Rust | async-trait | 0.1.92 | MIT OR Apache-2.0 | https://github.com/dtolnay/async-trait |
 | Rust | atk | 0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
 | Rust | atk-sys | 0.19.0 | MIT | https://github.com/gtk-rs/gtk3-rs |
@@ -51,17 +50,16 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | bitflags | 1.3.2 | MIT/Apache-2.0 | https://github.com/bitflags/bitflags |
 | Rust | bitflags | 2.13.2 | MIT OR Apache-2.0 | https://github.com/bitflags/bitflags |
 | Rust | blake2 | 0.11.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
-| Rust | block-buffer | 0.12.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| Rust | block-buffer | 0.12.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | Rust | block-padding | 0.4.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | Rust | block2 | 0.6.2 | MIT | https://github.com/madsmtm/objc2 |
 | Rust | blocking | 1.7.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/blocking |
 | Rust | blowfish | 0.10.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-ciphers |
-| Rust | brotli | 9.1.3 | BSD-3-Clause AND MIT | https://github.com/dropbox/rust-brotli |
-| Rust | brotli-decompressor | 6.4.1 | BSD-3-Clause/MIT | https://github.com/dropbox/rust-brotli-decompressor |
-| Rust | bs58 | 0.5.1 | MIT/Apache-2.0 | https://github.com/Nullus157/bs58-rs |
+| Rust | brotli | 9.1.5 | BSD-3-Clause AND MIT | https://github.com/dropbox/rust-brotli |
+| Rust | brotli-decompressor | 6.4.2 | BSD-3-Clause/MIT | https://github.com/dropbox/rust-brotli-decompressor |
 | Rust | bumpalo | 3.20.4 | MIT OR Apache-2.0 | https://github.com/fitzgen/bumpalo |
 | Rust | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/bytemuck |
-| Rust | byteorder | 1.5.0 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder |
+| Rust | byteorder | 1.5.1 | Unlicense OR MIT | https://github.com/BurntSushi/byteorder |
 | Rust | byteorder-lite | 0.1.0 | Unlicense OR MIT | https://github.com/image-rs/byteorder-lite |
 | Rust | bytes | 1.12.2 | MIT | https://github.com/tokio-rs/bytes |
 | Rust | cairo-rs | 0.22.11 | MIT | https://github.com/gtk-rs/gtk-rs-core |
@@ -75,32 +73,31 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | cfg-if | 1.0.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/cfg-if |
 | Rust | chacha20 | 0.10.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/stream-ciphers |
 | Rust | chacha20poly1305 | 0.11.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/AEADs |
-| Rust | chrono | 0.4.45 | MIT OR Apache-2.0 | https://github.com/chronotope/chrono |
 | Rust | cipher | 0.5.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
-| Rust | clipboard-win | 5.4.3 | BSL-1.0 | https://github.com/DoumanAsh/clipboard-win |
+| Rust | clipboard-win | 5.5.0 | BSL-1.0 | https://github.com/DoumanAsh/clipboard-win |
 | Rust | cmov | 0.5.4 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
-| Rust | combine | 4.6.9 | MIT | https://github.com/Marwes/combine |
+| Rust | combine | 4.6.10 | MIT | https://github.com/Marwes/combine |
 | Rust | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/concurrent-queue |
 | Rust | const-oid | 0.10.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
-| Rust | cookie | 0.18.3 | MIT OR Apache-2.0 | https://github.com/SergioBenitez/cookie-rs |
+| Rust | cookie | 0.18.4 | MIT OR Apache-2.0 | https://github.com/SergioBenitez/cookie-rs |
 | Rust | core-foundation | 0.10.1 | MIT OR Apache-2.0 | https://github.com/servo/core-foundation-rs |
 | Rust | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 | https://github.com/servo/core-foundation-rs |
 | Rust | core-graphics | 0.25.0 | MIT OR Apache-2.0 | https://github.com/servo/core-foundation-rs |
 | Rust | core-graphics-types | 0.2.0 | MIT OR Apache-2.0 | https://github.com/servo/core-foundation-rs |
 | Rust | cpubits | 0.1.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
-| Rust | cpufeatures | 0.3.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| Rust | cpufeatures | 0.3.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
 | Rust | crc32fast | 1.5.6 | MIT OR Apache-2.0 | https://github.com/srijs/rust-crc32fast |
 | Rust | crossbeam-channel | 0.5.17 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | Rust | crossbeam-utils | 0.8.23 | MIT OR Apache-2.0 | https://github.com/crossbeam-rs/crossbeam |
 | Rust | crunchy | 0.2.4 | MIT | https://github.com/eira-fransham/crunchy |
-| Rust | crypto-bigint | 0.7.11 | Apache-2.0 OR MIT | https://github.com/RustCrypto/crypto-bigint |
+| Rust | crypto-bigint | 0.7.12 | Apache-2.0 OR MIT | https://github.com/RustCrypto/crypto-bigint |
 | Rust | crypto-common | 0.2.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | Rust | crypto-primes | 0.7.2 | Apache-2.0 OR MIT | https://github.com/entropyxyz/crypto-primes |
 | Rust | cssparser | 0.38.0 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | Rust | cssparser-macros | 0.7.1 | MPL-2.0 | https://github.com/servo/rust-cssparser |
 | Rust | ctor | 1.0.14 | Apache-2.0 OR MIT | https://github.com/mmastrac/linktime |
 | Rust | ctr | 0.10.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/block-modes |
-| Rust | ctutils | 0.4.8 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
+| Rust | ctutils | 0.4.9 | Apache-2.0 OR MIT | https://github.com/RustCrypto/utils |
 | Rust | curve25519-dalek | 5.1.0 | BSD-3-Clause | https://github.com/dalek-cryptography/curve25519-dalek/tree/main/curve25519-dalek |
 | Rust | curve25519-dalek-derive | 0.1.1 | MIT/Apache-2.0 | https://github.com/dalek-cryptography/curve25519-dalek |
 | Rust | darling | 0.24.1 | MIT | https://github.com/TedDriggs/darling |
@@ -165,7 +162,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | futures-core | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | Rust | futures-executor | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | Rust | futures-io | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
-| Rust | futures-lite | 2.6.1 | Apache-2.0 OR MIT | https://github.com/smol-rs/futures-lite |
+| Rust | futures-lite | 2.7.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/futures-lite |
 | Rust | futures-macro | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | Rust | futures-sink | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
 | Rust | futures-task | 0.3.34 | MIT OR Apache-2.0 | https://github.com/rust-lang/futures-rs |
@@ -180,7 +177,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | gethostname | 1.1.0 | Apache-2.0 | https://codeberg.org/swsnr/gethostname.rs.git |
 | Rust | getrandom | 0.2.17 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | Rust | getrandom | 0.3.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
-| Rust | getrandom | 0.4.3 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
+| Rust | getrandom | 0.4.4 | MIT OR Apache-2.0 | https://github.com/rust-random/getrandom |
 | Rust | ghash | 0.6.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/universal-hashes |
 | Rust | gio | 0.22.11 | MIT | https://github.com/gtk-rs/gtk-rs-core |
 | Rust | gio-sys | 0.22.11 | MIT | https://github.com/gtk-rs/gtk-rs-core |
@@ -206,15 +203,13 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | hkdf | 0.13.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/KDFs/ |
 | Rust | hmac | 0.13.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/MACs |
 | Rust | html5ever | 0.40.1 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
-| Rust | http | 1.5.0 | MIT OR Apache-2.0 | https://github.com/hyperium/http |
+| Rust | http | 1.6.0 | MIT OR Apache-2.0 | https://github.com/hyperium/http |
 | Rust | http-body | 1.1.0 | MIT | https://github.com/hyperium/http-body |
 | Rust | http-body-util | 0.1.5 | MIT | https://github.com/hyperium/http-body |
 | Rust | httparse | 1.10.1 | MIT OR Apache-2.0 | https://github.com/seanmonstar/httparse |
-| Rust | hybrid-array | 0.4.15 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hybrid-array |
-| Rust | hyper | 1.13.0 | MIT | https://github.com/hyperium/hyper |
-| Rust | hyper-util | 0.1.21 | MIT | https://github.com/hyperium/hyper-util |
-| Rust | iana-time-zone | 0.1.65 | MIT OR Apache-2.0 | https://github.com/strawlab/iana-time-zone |
-| Rust | iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 | https://github.com/strawlab/iana-time-zone |
+| Rust | hybrid-array | 0.4.16 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hybrid-array |
+| Rust | hyper | 1.13.1 | MIT | https://github.com/hyperium/hyper |
+| Rust | hyper-util | 0.1.22 | MIT | https://github.com/hyperium/hyper-util |
 | Rust | ico | 0.6.0 | MIT | https://github.com/mdsteele/rust-ico |
 | Rust | icu_collections | 2.4.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | Rust | icu_locale_core | 2.4.0 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
@@ -228,25 +223,19 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | idna_adapter | 1.2.2 | Apache-2.0 OR MIT | https://github.com/hsivonen/idna_adapter |
 | Rust | image | 0.25.10 | MIT OR Apache-2.0 | https://github.com/image-rs/image |
 | Rust | indexmap | 1.9.3 | Apache-2.0 OR MIT | https://github.com/bluss/indexmap |
-| Rust | indexmap | 2.14.2 | Apache-2.0 OR MIT | https://github.com/indexmap-rs/indexmap |
+| Rust | indexmap | 2.15.0 | Apache-2.0 OR MIT | https://github.com/indexmap-rs/indexmap |
 | Rust | infer | 0.22.0 | MIT | https://github.com/bojand/infer |
 | Rust | inout | 0.2.6 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
+| Rust | io-kit-sys | 0.4.1 | MIT / Apache-2.0 | https://github.com/jtakakura/io-kit-rs |
 | Rust | ipnet | 2.12.3 | MIT OR Apache-2.0 | https://github.com/krisprice/ipnet |
 | Rust | is-docker | 0.2.0 | MIT | https://github.com/TheLarkInn/is-docker |
 | Rust | is-wsl | 0.4.0 | MIT | https://github.com/TheLarkInn/is-wsl |
 | Rust | itoa | 1.0.19 | MIT OR Apache-2.0 | https://github.com/dtolnay/itoa |
-| Rust | javascriptcore-rs | 2.0.0 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
-| Rust | javascriptcore-rs-sys | 2.0.0 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
-| Rust | jiff | 0.2.46 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff | 1.0.3 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-core | 0.1.8 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-core | 1.0.2 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-static | 0.2.46 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-static | 1.0.3 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-tzdb | 0.1.10 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-tzdb | 1.0.0 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-tzdb-platform | 0.1.3 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
-| Rust | jiff-tzdb-platform | 1.0.0 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
+| Rust | javascriptcore-rs | 2.1.0 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
+| Rust | javascriptcore-rs-sys | 2.1.0 | MIT | https://github.com/tauri-apps/javascriptcore-rs |
+| Rust | jiff | 1.1.1 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
+| Rust | jiff-core | 1.1.1 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
+| Rust | jiff-static | 1.1.1 | Unlicense OR MIT | https://github.com/BurntSushi/jiff |
 | Rust | jni | 0.21.1 | MIT/Apache-2.0 | https://github.com/jni-rs/jni-rs |
 | Rust | jni-sys | 0.3.1 | MIT OR Apache-2.0 | https://github.com/jni-rs/jni-sys |
 | Rust | jni-sys | 0.4.1 | MIT OR Apache-2.0 | https://github.com/jni-rs/jni-sys |
@@ -254,7 +243,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | js-sys | 0.3.107 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys |
 | Rust | json-patch | 5.0.0 | MIT/Apache-2.0 | https://github.com/idubrov/json-patch |
 | Rust | jsonptr | 0.8.2 | MIT OR Apache-2.0 | https://github.com/chanced/jsonptr |
-| Rust | keccak | 0.2.2 | Apache-2.0 OR MIT | https://github.com/RustCrypto/sponges |
+| Rust | keccak | 0.2.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/sponges |
 | Rust | kem | 0.3.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/traits |
 | Rust | keyboard-types | 0.8.3 | MIT OR Apache-2.0 | https://github.com/rust-windowing/keyboard-types |
 | Rust | lazy_static | 1.5.1 | MIT OR Apache-2.0 | https://github.com/rust-lang-nursery/lazy-static.rs |
@@ -269,22 +258,25 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | litemap | 0.8.3 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
 | Rust | lock_api | 0.4.14 | MIT OR Apache-2.0 | https://github.com/Amanieu/parking_lot |
 | Rust | log | 0.4.35 | MIT OR Apache-2.0 | https://github.com/rust-lang/log |
+| Rust | mach2 | 0.4.3 | BSD-2-Clause OR MIT OR Apache-2.0 | https://github.com/JohnTitor/mach2 |
 | Rust | markup5ever | 0.40.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | Rust | md5 | 0.8.1 | Apache-2.0 OR MIT | https://github.com/stainless-steel/md5 |
-| Rust | memchr | 2.8.3 | Unlicense OR MIT | https://github.com/BurntSushi/memchr |
+| Rust | memchr | 2.8.4 | Unlicense OR MIT | https://github.com/BurntSushi/memchr |
 | Rust | memoffset | 0.9.1 | MIT | https://github.com/Gilnaa/memoffset |
 | Rust | mime | 0.3.18 | MIT OR Apache-2.0 | https://github.com/hyperium/mime |
 | Rust | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
 | Rust | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide |
-| Rust | mio | 1.2.5 | MIT | https://github.com/tokio-rs/mio |
-| Rust | ml-kem | 0.3.4 | Apache-2.0 OR MIT | https://github.com/RustCrypto/KEMs |
-| Rust | module-lattice | 0.2.4 | Apache-2.0 OR MIT | https://github.com/RustCrypto/KEMs |
-| Rust | moxcms | 0.8.1 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/moxcms.git |
-| Rust | muda | 0.22.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/muda |
+| Rust | mio | 1.2.6 | MIT | https://github.com/tokio-rs/mio |
+| Rust | ml-dsa | 0.1.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/signatures |
+| Rust | ml-kem | 0.3.8 | Apache-2.0 OR MIT | https://github.com/RustCrypto/KEMs |
+| Rust | module-lattice | 0.2.7 | Apache-2.0 OR MIT | https://github.com/RustCrypto/KEMs |
+| Rust | moxcms | 0.8.2 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/moxcms.git |
+| Rust | muda | 0.22.2 | Apache-2.0 OR MIT | https://github.com/tauri-apps/muda |
 | Rust | ndk | 0.9.0 | MIT OR Apache-2.0 | https://github.com/rust-mobile/ndk |
 | Rust | ndk-context | 0.1.1 | MIT OR Apache-2.0 | https://github.com/rust-windowing/android-ndk-rs |
 | Rust | ndk-sys | 0.6.0+11769913 | MIT OR Apache-2.0 | https://github.com/rust-mobile/ndk |
 | Rust | new_debug_unreachable | 1.0.6 | MIT | https://github.com/mbrubeck/rust-debug-unreachable |
+| Rust | nix | 0.26.4 | MIT | https://github.com/nix-rust/nix |
 | Rust | nix | 0.28.0 | MIT | https://github.com/nix-rust/nix |
 | Rust | nix | 0.31.4 | MIT | https://github.com/nix-rust/nix |
 | Rust | nom | 8.0.0 | MIT | https://github.com/rust-bakery/nom |
@@ -316,7 +308,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | open | 5.4.5 | MIT | https://github.com/Byron/open-rs |
 | Rust | option-ext | 0.2.0 | MPL-2.0 | https://github.com/soc/option-ext.git |
 | Rust | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | https://github.com/danieldg/ordered-stream |
-| Rust | os_pipe | 1.2.3 | MIT | https://github.com/oconnor663/os_pipe.rs |
+| Rust | os_pipe | 1.2.4 | MIT | https://github.com/oconnor663/os_pipe.rs |
 | Rust | p256 | 0.14.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/elliptic-curves |
 | Rust | p384 | 0.14.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/elliptic-curves |
 | Rust | p521 | 0.14.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/elliptic-curves |
@@ -336,14 +328,14 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | phf_generator | 0.14.0 | MIT | https://github.com/rust-phf/rust-phf |
 | Rust | phf_macros | 0.14.0 | MIT | https://github.com/rust-phf/rust-phf |
 | Rust | phf_shared | 0.14.0 | MIT | https://github.com/rust-phf/rust-phf |
-| Rust | pin-project-lite | 0.2.18 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite |
+| Rust | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | https://github.com/taiki-e/pin-project-lite |
 | Rust | piper | 0.2.5 | MIT OR Apache-2.0 | https://github.com/smol-rs/piper |
 | Rust | pkcs1 | 0.8.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | pkcs5 | 0.8.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | pkcs8 | 0.11.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | plist | 1.10.5 | MIT | https://github.com/ebarnard/rust-plist/ |
 | Rust | png | 0.18.1 | MIT OR Apache-2.0 | https://github.com/image-rs/image-png |
-| Rust | polling | 3.11.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/polling |
+| Rust | polling | 3.12.0 | Apache-2.0 OR MIT | https://github.com/smol-rs/polling |
 | Rust | poly1305 | 0.9.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/universal-hashes |
 | Rust | polyval | 0.7.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/universal-hashes |
 | Rust | portable-atomic | 1.15.0 | Apache-2.0 OR MIT | https://github.com/taiki-e/portable-atomic |
@@ -356,20 +348,18 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | primeorder | 0.14.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/elliptic-curves |
 | Rust | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | https://github.com/bkchr/proc-macro-crate |
 | Rust | proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | https://github.com/dtolnay/proc-macro2 |
-| Rust | pxfm | 0.1.30 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
+| Rust | pxfm | 0.2.1 | BSD-3-Clause OR Apache-2.0 | https://github.com/awxkee/pxfm |
 | Rust | quick-error | 2.0.1 | MIT/Apache-2.0 | http://github.com/tailhook/quick-error |
 | Rust | quick-xml | 0.41.0 | MIT | https://github.com/tafia/quick-xml |
 | Rust | quick-xml | 0.42.0 | MIT | https://github.com/tafia/quick-xml |
 | Rust | quote | 1.0.47 | MIT OR Apache-2.0 | https://github.com/dtolnay/quote |
 | Rust | r-efi | 5.3.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
-| Rust | r-efi | 6.0.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
-| Rust | rand | 0.10.4 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
+| Rust | r-efi | 7.2.0 | MIT OR Apache-2.0 OR LGPL-2.1-or-later | https://github.com/r-efi/r-efi |
+| Rust | rand | 0.10.5 | MIT OR Apache-2.0 | https://github.com/rust-random/rand |
 | Rust | rand_core | 0.10.1 | MIT OR Apache-2.0 | https://github.com/rust-random/rand_core |
 | Rust | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | https://github.com/rust-windowing/raw-window-handle |
 | Rust | redox_syscall | 0.5.18 | MIT | https://gitlab.redox-os.org/redox-os/syscall |
 | Rust | redox_users | 0.5.3 | MIT | https://gitlab.redox-os.org/redox-os/users |
-| Rust | ref-cast | 1.0.27 | MIT OR Apache-2.0 | https://github.com/dtolnay/ref-cast |
-| Rust | ref-cast-impl | 1.0.27 | MIT OR Apache-2.0 | https://github.com/dtolnay/ref-cast |
 | Rust | regex | 1.13.2 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | Rust | regex-automata | 0.4.19 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
 | Rust | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | https://github.com/rust-lang/regex |
@@ -378,28 +368,26 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | rfd | 0.18.0 | MIT | https://github.com/PolyMeilex/rfd |
 | Rust | ring | 0.17.14 | Apache-2.0 AND ISC | https://github.com/briansmith/ring |
 | Rust | rsa | 0.10.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/RSA |
-| Rust | russh | 0.65.4 | Apache-2.0 | https://github.com/warp-tech/russh |
-| Rust | russh-cryptovec | 0.62.0 | Apache-2.0 | https://github.com/warp-tech/russh |
+| Rust | russh | 0.66.1 | Apache-2.0 | https://github.com/warp-tech/russh |
+| Rust | russh-cryptovec | 0.66.0 | Apache-2.0 | https://github.com/warp-tech/russh |
 | Rust | russh-sftp | 4.0.0 | Apache-2.0 | https://github.com/AspectUnk/russh-sftp |
-| Rust | russh-util | 0.52.0 | Apache-2.0 | https://github.com/warp-tech/russh |
-| Rust | rustc-hash | 2.1.3 | Apache-2.0 OR MIT | https://github.com/rust-lang/rustc-hash |
+| Rust | russh-util | 0.66.0 | Apache-2.0 | https://github.com/warp-tech/russh |
+| Rust | rustc-hash | 2.1.4 | Apache-2.0 OR MIT | https://github.com/rust-lang/rustc-hash |
 | Rust | rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | https://github.com/bytecodealliance/rustix |
 | Rust | rustversion | 1.0.23 | MIT OR Apache-2.0 | https://github.com/dtolnay/rustversion |
 | Rust | salsa20 | 0.11.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/stream-ciphers |
 | Rust | same-file | 1.0.6 | Unlicense/MIT | https://github.com/BurntSushi/same-file |
 | Rust | schemars | 0.8.22 | MIT | https://github.com/GREsau/schemars |
-| Rust | schemars | 0.9.0 | MIT | https://github.com/GREsau/schemars |
-| Rust | schemars | 1.2.3 | MIT | https://github.com/GREsau/schemars |
 | Rust | schemars_derive | 0.8.22 | MIT | https://github.com/GREsau/schemars |
 | Rust | scopeguard | 1.2.0 | MIT OR Apache-2.0 | https://github.com/bluss/scopeguard |
 | Rust | scrypt | 0.12.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/password-hashes |
 | Rust | sec1 | 0.8.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | selectors | 0.41.0 | MPL-2.0 | https://github.com/servo/stylo |
 | Rust | semver | 1.0.28 | MIT OR Apache-2.0 | https://github.com/dtolnay/semver |
-| Rust | serde | 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| Rust | serde | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | Rust | serde_bytes | 0.11.19 | MIT OR Apache-2.0 | https://github.com/serde-rs/bytes |
-| Rust | serde_core | 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
-| Rust | serde_derive | 1.0.229 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| Rust | serde_core | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
+| Rust | serde_derive | 1.0.230 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | Rust | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 | https://github.com/serde-rs/serde |
 | Rust | serde_json | 1.0.157 | MIT OR Apache-2.0 | https://github.com/serde-rs/json |
 | Rust | serde_repr | 0.1.21 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-repr |
@@ -408,31 +396,31 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | serde_with_macros | 3.25.0 | MIT OR Apache-2.0 | https://github.com/jonasbb/serde_with/ |
 | Rust | serde-untagged | 0.1.9 | MIT OR Apache-2.0 | https://github.com/dtolnay/serde-untagged |
 | Rust | serdect | 0.4.3 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
-| Rust | serial2 | 0.2.39 | BSD-2-Clause OR Apache-2.0 | https://github.com/de-vri-es/serial2-rs |
+| Rust | serial2 | 0.2.40 | BSD-2-Clause OR Apache-2.0 | https://github.com/de-vri-es/serial2-rs |
 | Rust | serialize-to-javascript | 0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
 | Rust | serialize-to-javascript-impl | 0.1.2 | MIT OR Apache-2.0 | https://github.com/chippers/serialize-to-javascript |
+| Rust | serialport | 4.10.1 | MPL-2.0 | https://github.com/serialport/serialport-rs |
 | Rust | servo_arc | 0.5.0 | MIT OR Apache-2.0 | https://github.com/servo/stylo |
 | Rust | sha1 | 0.11.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
-| Rust | sha2 | 0.11.2 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
+| Rust | sha2 | 0.11.3 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | Rust | sha3 | 0.12.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/hashes |
 | Rust | shake | 0.1.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/XOFs |
 | Rust | shared_library | 0.1.9 | Apache-2.0/MIT | https://github.com/tomaka/shared_library/ |
 | Rust | shell-words | 1.1.1 | MIT/Apache-2.0 | https://github.com/tmiasko/shell-words |
-| Rust | signal-hook-registry | 1.4.8 | MIT OR Apache-2.0 | https://github.com/vorner/signal-hook |
+| Rust | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | https://github.com/vorner/signal-hook |
 | Rust | signature | 3.0.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/traits |
 | Rust | simd-adler32 | 0.3.10 | MIT | https://github.com/mcountryman/simd-adler32 |
-| Rust | siphasher | 1.0.4 | MIT OR Apache-2.0 | https://github.com/jedisct1/rust-siphash |
+| Rust | siphasher | 1.0.5 | MIT OR Apache-2.0 | https://github.com/jedisct1/rust-siphash |
 | Rust | slab | 0.4.12 | MIT | https://github.com/tokio-rs/slab |
 | Rust | smallvec | 1.16.6 | MIT OR Apache-2.0 | https://github.com/smallvec/smallvec |
-| Rust | socket2 | 0.6.5 | MIT OR Apache-2.0 | https://github.com/rust-lang/socket2 |
-| Rust | softbuffer | 0.4.8 | MIT OR Apache-2.0 | https://github.com/rust-windowing/softbuffer |
+| Rust | socket2 | 0.6.7 | MIT OR Apache-2.0 | https://github.com/rust-lang/socket2 |
 | Rust | soup3 | 0.9.0 | MIT | https://gitlab.gnome.org/World/Rust/soup3-rs |
 | Rust | soup3-sys | 0.9.0 | MIT | https://gitlab.gnome.org/World/Rust/soup3-rs |
 | Rust | spki | 0.8.1 | Apache-2.0 OR MIT | https://github.com/RustCrypto/formats |
 | Rust | sponge-cursor | 0.1.0 | MIT OR Apache-2.0 | https://github.com/RustCrypto/utils |
-| Rust | ssh-cipher | 0.3.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
-| Rust | ssh-encoding | 0.3.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
-| Rust | ssh-key | 0.7.0-rc.12 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
+| Rust | ssh-cipher | 0.4.0-rc.0 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
+| Rust | ssh-encoding | 0.4.0-rc.2 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
+| Rust | ssh-key | 0.7.0-rc.13 | Apache-2.0 OR MIT | https://github.com/RustCrypto/SSH |
 | Rust | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 | https://github.com/storyyeller/stable_deref_trait |
 | Rust | string_cache | 0.11.0 | MIT OR Apache-2.0 | https://github.com/servo/string-cache |
 | Rust | strip-ansi-escapes | 0.2.1 | Apache-2.0/MIT | https://github.com/luser/strip-ansi-escapes |
@@ -441,20 +429,20 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | swift-rs | 1.0.9 | MIT OR Apache-2.0 | https://github.com/Brendonovich/swift-rs |
 | Rust | syn | 2.0.119 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
 | Rust | syn | 3.0.10 | MIT OR Apache-2.0 | https://github.com/dtolnay/syn |
-| Rust | sync_wrapper | 1.0.2 | Apache-2.0 | https://github.com/Actyx/sync_wrapper |
+| Rust | sync_wrapper | 1.0.3 | Apache-2.0 | https://github.com/Actyx/sync_wrapper |
 | Rust | synstructure | 0.14.0 | MIT | https://github.com/mystor/synstructure |
 | Rust | tao | 0.38.0 | Apache-2.0 | https://github.com/tauri-apps/tao |
 | Rust | tao-macros | 0.1.4 | MIT OR Apache-2.0 | https://github.com/tauri-apps/tao |
-| Rust | tauri | 2.13.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
-| Rust | tauri-codegen | 2.8.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
-| Rust | tauri-macros | 2.8.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
+| Rust | tauri | 2.13.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
+| Rust | tauri-codegen | 2.8.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
+| Rust | tauri-macros | 2.8.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | Rust | tauri-plugin-clipboard-manager | 2.5.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace |
 | Rust | tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace |
 | Rust | tauri-plugin-fs | 2.8.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace |
 | Rust | tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT | https://github.com/tauri-apps/plugins-workspace |
-| Rust | tauri-runtime | 2.13.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
-| Rust | tauri-runtime-wry | 2.13.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
-| Rust | tauri-utils | 2.11.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
+| Rust | tauri-runtime | 2.13.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
+| Rust | tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
+| Rust | tauri-utils | 2.11.1 | Apache-2.0 OR MIT | https://github.com/tauri-apps/tauri |
 | Rust | tempfile | 3.27.0 | MIT OR Apache-2.0 | https://github.com/Stebalien/tempfile |
 | Rust | tendril | 0.5.1 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | Rust | thiserror | 1.0.69 | MIT OR Apache-2.0 | https://github.com/dtolnay/thiserror |
@@ -466,8 +454,7 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | time-core | 0.1.9 | MIT OR Apache-2.0 | https://github.com/time-rs/time |
 | Rust | time-macros | 0.2.32 | MIT OR Apache-2.0 | https://github.com/time-rs/time |
 | Rust | tinystr | 0.8.5 | Unicode-3.0 | https://github.com/unicode-org/icu4x |
-| Rust | tinyvec | 1.13.3 | Zlib OR Apache-2.0 OR MIT | https://github.com/Lokathor/tinyvec |
-| Rust | tokio | 1.54.1 | MIT | https://github.com/tokio-rs/tokio |
+| Rust | tokio | 1.54.2 | MIT | https://github.com/tokio-rs/tokio |
 | Rust | tokio-macros | 2.7.2 | MIT | https://github.com/tokio-rs/tokio |
 | Rust | tokio-util | 0.7.20 | MIT | https://github.com/tokio-rs/tokio |
 | Rust | toml | 1.2.3+spec-1.1.0 | MIT OR Apache-2.0 | https://github.com/toml-rs/toml |
@@ -480,16 +467,17 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | tower-layer | 0.3.3 | MIT | https://github.com/tower-rs/tower |
 | Rust | tower-service | 0.3.3 | MIT | https://github.com/tower-rs/tower |
 | Rust | tracing | 0.1.44 | MIT | https://github.com/tokio-rs/tracing |
-| Rust | tracing-attributes | 0.1.31 | MIT | https://github.com/tokio-rs/tracing |
-| Rust | tracing-core | 0.1.36 | MIT | https://github.com/tokio-rs/tracing |
+| Rust | tracing-attributes | 0.1.32 | MIT | https://github.com/tokio-rs/tracing |
+| Rust | tracing-core | 0.1.37 | MIT | https://github.com/tokio-rs/tracing |
 | Rust | tray-icon | 0.27.0 | MIT OR Apache-2.0 | https://github.com/tauri-apps/tray-icon |
 | Rust | tree_magic_mini | 3.2.2 | MIT | https://github.com/mbrubeck/tree_magic/ |
 | Rust | try-lock | 0.2.5 | MIT | https://github.com/seanmonstar/try-lock |
 | Rust | typeid | 1.0.3 | MIT OR Apache-2.0 | https://github.com/dtolnay/typeid |
 | Rust | typenum | 1.20.1 | MIT OR Apache-2.0 | https://github.com/paholg/typenum |
 | Rust | uds_windows | 1.2.1 | MIT | https://github.com/haraldh/rust_uds_windows |
+| Rust | unescaper | 0.1.10 | MIT OR GPL-3.0-only | https://github.com/hack-ink/unescaper |
 | Rust | unicode-ident | 1.0.27 | (MIT OR Apache-2.0) AND Unicode-3.0 | https://github.com/dtolnay/unicode-ident |
-| Rust | unicode-segmentation | 1.13.3 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
+| Rust | unicode-segmentation | 1.14.0 | MIT OR Apache-2.0 | https://github.com/unicode-rs/unicode-segmentation |
 | Rust | universal-hash | 0.6.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | Rust | untrusted | 0.9.0 | ISC | https://github.com/briansmith/untrusted |
 | Rust | url | 2.5.9 | MIT OR Apache-2.0 | https://github.com/servo/rust-url |
@@ -517,13 +505,13 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | web_atoms | 0.3.0 | MIT OR Apache-2.0 | https://github.com/servo/html5ever |
 | Rust | web-sys | 0.3.107 | MIT OR Apache-2.0 | https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys |
 | Rust | web-time | 1.1.0 | MIT OR Apache-2.0 | https://github.com/daxpedda/web-time |
-| Rust | webkit2gtk | 3.0.0 | MIT | https://github.com/tauri-apps/webkit2gtk-rs |
-| Rust | webkit2gtk-sys | 3.0.0 | MIT | https://github.com/tauri-apps/webkit2gtk-rs |
+| Rust | webkit2gtk | 3.1.0 | MIT | https://github.com/tauri-apps/webkit2gtk-rs |
+| Rust | webkit2gtk-sys | 3.1.0 | MIT | https://github.com/tauri-apps/webkit2gtk-rs |
 | Rust | webview2-com | 0.39.1 | MIT | https://github.com/wravery/webview2-rs |
 | Rust | webview2-com-macros | 0.8.1 | MIT | https://github.com/wravery/webview2-rs |
 | Rust | webview2-com-sys | 0.39.1 | MIT | https://github.com/wravery/webview2-rs |
 | Rust | weezl | 0.1.12 | MIT OR Apache-2.0 | https://github.com/image-rs/weezl |
-| Rust | which | 8.0.6 | MIT | https://github.com/harryfei/which-rs.git |
+| Rust | which | 8.0.7 | MIT | https://github.com/harryfei/which-rs.git |
 | Rust | winapi | 0.3.9 | MIT/Apache-2.0 | https://github.com/retep998/winapi-rs |
 | Rust | winapi-i686-pc-windows-gnu | 0.4.0 | MIT/Apache-2.0 | https://github.com/retep998/winapi-rs |
 | Rust | winapi-util | 0.1.11 | Unlicense OR MIT | https://github.com/BurntSushi/winapi-util |
@@ -550,10 +538,12 @@ The bundled fonts, IBM Plex Sans and JetBrains Mono, use the SIL Open Font Licen
 | Rust | windows-future | 0.3.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-implement | 0.60.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-interface | 0.59.3 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| Rust | windows-link | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-link | 0.2.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-numerics | 0.3.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-result | 0.4.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-strings | 0.5.1 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
+| Rust | windows-sys | 0.101.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-sys | 0.45.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-sys | 0.52.0 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |
 | Rust | windows-sys | 0.61.2 | MIT OR Apache-2.0 | https://github.com/microsoft/windows-rs |

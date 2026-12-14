@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.5.0
+
+**Connections**
+- Agent forwarding (`ssh -A`), off by default and set per host. The host form warns that the server's root can use your keys.
+- SSH through a corporate proxy: SOCKS5 or HTTP CONNECT, with optional user and password. Set it for all hosts, per host, or bypass it with `direct`.
+- OpenSSH user certificates: if `id_ed25519-cert.pub` sits next to the key file, Halat logs in with the certificate.
+- Telnet and serial port connections for switches, routers and server consoles. Telnet shows a warning that it is not encrypted.
+- Create an Ed25519 key and add a public key to a server's `authorized_keys` from the terminal menu, like `ssh-copy-id`. The key can come from the SSH agent, a file or a new key.
+
+**Sessions and tabs**
+- Dropped SSH sessions reconnect by themselves, up to 6 times with growing waits. Esc stops it. Leaving with `exit` never reconnects.
+- The last tabs reopen after unlocking. Both can be turned off in **Settings > General**.
+- Rename tabs by double-clicking, reorder them by dragging, and move a pane to its own tab (`Ctrl+Shift+M`) without dropping its session.
+
+**Support**
+- A local diagnostics log, and **Settings > About > Copy diagnostics** for bug reports. It contains no passwords, keys, addresses or usernames.
+- Optional weekly update check, off by default. Halat only asks GitHub for the latest version number and never installs anything itself.
+
+**Other**
+- russh 0.66.1. Its algorithms are now chosen explicitly, and a test fails if AES, Diffie-Hellman, ML-KEM, ECDSA, RSA or encrypted key files ever go missing.
+- OpenShift listing was tested against a real cluster for the first time.
+
 ## 0.4.1
 
 Fixes found while testing 0.4.0 on Windows:

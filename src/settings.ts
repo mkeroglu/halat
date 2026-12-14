@@ -6,10 +6,12 @@ import { L, lang, saveLang, type Lang } from "./i18n";
 import { ACTIONS, allowed, combo, conflict, keysFor, pretty, type Action } from "./keys";
 import { FONT_MAX, FONT_MIN, fontStack, normalize, type Appearance, type Prefs } from "./prefs";
 import { ANSI_NAMES, findScheme, type Scheme } from "./schemes";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { generateKeyDialog } from "./sshkeys";
 import { applyUiTheme, nativeFrame, setNativeFrame, themeKind, uiTheme, type UiTheme } from "./theme";
+import { latestRelease, RELEASES } from "./update";
 
 export const VERSION = __APP_VERSION__;
-const RELEASES = "https://github.com/mkeroglu/halat/releases";
 export const FONTS = ["JetBrains Mono", "Cascadia Mono", "Cascadia Code", "Consolas", "Fira Code", "Menlo", "Hack", "DejaVu Sans Mono", "Ubuntu Mono"];
 
 type Section = "general" | "look" | "terminal" | "keys" | "connection" | "security" | "about";
@@ -79,7 +81,7 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
     c.input.addEventListener("change", () => set(c.input.checked));
     return c.el;
   };
-  const textSetting = (key: "agentSocket" | "bwPath" | "ocPath" | "logDir" | "dockerPath", placeholder: string) =>
+  const textSetting = (key: "agentSocket" | "bwPath" | "ocPath" | "logDir" | "dockerPath" | "proxy", placeholder: string) =>
     textInput(settings[key], {
       placeholder,
       oninput: (e: Event) => (settings[key] = (e.target as HTMLInputElement).value.trim()),
@@ -119,6 +121,12 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
           [["custom", L("Halat ile aynı renk", "Matches Halat")], ["native", L("İşletim sisteminin", "Operating system")]],
           nextFrame ? "native" : "custom", (v) => (nextFrame = v === "native")),
       ),
+      toggle(L("Kopan bağlantıya kendiliğinden yeniden bağlan", "Reconnect dropped connections automatically"), prefs.autoReconnect, (v) => (prefs.autoReconnect = v),
+        L("Hatayla kopan SSH oturumunu 2 sn'den 60 sn'ye artan aralıklarla 6 kez dener. exit ile çıkınca denemez.",
+          "Retries an SSH session that dropped with an error 6 times, waiting 2 to 60 seconds. Does not retry after exit.")),
+      toggle(L("Açılışta son sekmeleri geri getir", "Reopen the last tabs on unlock"), prefs.restoreSession, (v) => (prefs.restoreSession = v),
+        L("Kasa açılınca SSH ve yerel terminal sekmeleri yeniden bağlanır. Pod ve container oturumları geri gelmez.",
+          "SSH and local terminal tabs reconnect after unlocking. Pod and container sessions are not reopened.")),
       toggle(L("Sunucu durumunu göster", "Show server status"), prefs.showStats, (v) => (prefs.showStats = v),
         L("Panel başlığında CPU, RAM, disk ve yük. Linux sunucularda çalışır, sunucuya bir şey kurulmaz.",
           "CPU, RAM, disk and load in the pane header. Works on Linux servers and installs nothing.")),
@@ -333,11 +341,19 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
       {},
       field(L("Keepalive (saniye)", "Keepalive (seconds)"), numberInput(settings.keepaliveSecs, 0, 3600, (v) => (settings.keepaliveSecs = Math.round(v))),
         L("Boştaki bağlantının kopmasını önler. 0 yazarsan kapanır.", "Keeps idle connections open. 0 turns it off.")),
+      field(L("Vekil sunucu (proxy)", "Proxy"), textSetting("proxy", L("Yok, doğrudan bağlan", "None, connect directly")),
+        L("socks5://sunucu:1080 veya http://sunucu:3128. Kullanıcı gerekiyorsa socks5://ad:parola@sunucu:1080. Sunucu ayarından değiştirilebilir.",
+          "socks5://host:1080 or http://host:3128. With a user: socks5://name:password@host:1080. Hosts can override it.")),
       field(L("SSH agent adresi", "SSH agent address"), textSetting("agentSocket", L("Otomatik bul", "Find automatically")), L("Unix soketi veya Windows named pipe", "Unix socket or Windows named pipe")),
       field(L("Bitwarden CLI yolu", "Bitwarden CLI path"), textSetting("bwPath", L("PATH içindeki bw", "bw from PATH"))),
       field(L("oc yolu", "oc path"), textSetting("ocPath", L("PATH içindeki oc veya kubectl", "oc or kubectl from PATH"))),
       field(L("Docker yolu", "Docker path"), textSetting("dockerPath", L("PATH içindeki docker veya podman", "docker or podman from PATH"))),
       field(L("Oturum kayıtları klasörü", "Session recordings folder"), textSetting("logDir", L("Uygulama veri klasörü", "App data folder"))),
+      h("section", { class: "card" },
+        h("h3", {}, L("SSH anahtarı", "SSH key")),
+        h("p", { class: "hint" }, L("Yeni bir Ed25519 anahtarı oluştur. Sunucuya eklemek için bağlı terminalin menüsünü kullan.",
+          "Create a new Ed25519 key. To add it to a server, use a connected terminal's menu.")),
+        h("div", { class: "row end" }, h("button", { class: "btn", type: "button", onclick: generateKeyDialog }, L("Anahtar oluştur…", "Create key…")))),
     );
   }
 
@@ -409,17 +425,48 @@ export function settingsDialog(hooks: SettingsHooks, start: Section = "general")
 
   function about() {
     const open = (url: string) => () => void openUrl(url).catch((e) => toast(errorText(e), "error"));
+    const updateStatus = h("p", { class: "hint", role: "status" });
+    const checkBtn = h("button", { class: "btn", type: "button" }, L("Şimdi denetle", "Check now"));
+    checkBtn.onclick = () =>
+      void busy(checkBtn, async () => {
+        const latest = await latestRelease(VERSION);
+        updateStatus.textContent = latest
+          ? L(`Yeni sürüm var: ${latest}. Sürümleri açıp indirebilirsin.`, `Version ${latest} is available. Open releases to download it.`)
+          : L(`En güncel sürümü kullanıyorsun (${VERSION}).`, `You have the latest version (${VERSION}).`);
+      }, (m) => (updateStatus.textContent = m));
+    const diagBtn = h("button", { class: "btn", type: "button" }, L("Tanı bilgisini kopyala", "Copy diagnostics"));
+    diagBtn.onclick = () =>
+      void busy(diagBtn, async () => {
+        await writeText(await api.diagnostics());
+        toast(L("Tanı bilgisi panoya kopyalandı", "Diagnostics copied to the clipboard"));
+      });
     return h(
       "div",
       {},
       h("h3", {}, `Halat ${VERSION}`),
       h("p", { class: "hint" }, L(
-        "MIT lisanslı açık kaynak. Halat telemetri göndermez ve güncellemeleri kendiliğinden denetlemez.",
-        "Open source under the MIT license. Halat sends no telemetry and never checks for updates by itself.",
+        "MIT lisanslı açık kaynak. Halat telemetri göndermez. Aşağıda açmadıkça güncelleme de denetlemez.",
+        "Open source under the MIT license. Halat sends no telemetry and does not check for updates unless you turn it on below.",
       )),
       h("p", { class: "warn" }, L("Bağımsız bir güvenlik denetiminden geçmedi.", "It has not had an independent security audit.")),
-      h("div", { class: "row gap-top" },
-        h("button", { class: "btn", type: "button", onclick: open(RELEASES) }, L("Güncellemelere tarayıcıda bak", "Check for updates in browser"))),
+      h("section", { class: "card" },
+        h("h3", {}, L("Güncellemeler", "Updates")),
+        toggle(L("Haftada bir yeni sürüm var mı diye sor", "Check for a new version once a week"), prefs.updateCheck, (v) => (prefs.updateCheck = v),
+          L("Yalnızca GitHub'a sürüm numarası sorulur. Kurulum dosyasını sen indirirsin; Halat kendini güncellemez.",
+            "Only the version number is asked from GitHub. You download the installer yourself; Halat never updates itself.")),
+        updateStatus,
+        h("div", { class: "row end" },
+          checkBtn,
+          h("button", { class: "btn", type: "button", onclick: open(RELEASES) }, L("Sürümleri tarayıcıda aç", "Open releases in browser")))),
+      h("section", { class: "card" },
+        h("h3", {}, L("Sorun bildirmek için", "To report a problem")),
+        h("p", { class: "hint" }, L(
+          "Tanı bilgisi; sürüm, işletim sistemi, ayarların özeti ve son hataları içerir. Parola, anahtar, adres ve kullanıcı adı içermez ama göndermeden önce oku.",
+          "Diagnostics include the version, OS, a settings summary and recent errors. They contain no passwords, keys, addresses or usernames, but read them before sending.",
+        )),
+        h("div", { class: "row end" },
+          h("button", { class: "btn", type: "button", onclick: () => void api.diagOpenFolder().catch((e) => toast(errorText(e), "error")) }, L("Günlük klasörünü aç", "Open log folder")),
+          diagBtn)),
     );
   }
 

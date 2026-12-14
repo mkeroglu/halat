@@ -53,6 +53,14 @@ export interface Prefs {
   groups: Record<string, Overrides>;
   snippets: Snippet[];
   layouts: Layout[];
+  /** Bağlantı koparsa kendiliğinden yeniden bağlan */
+  autoReconnect: boolean;
+  /** Kasa açılınca son açık sekmeleri geri getir */
+  restoreSession: boolean;
+  lastSession: SavedNode[];
+  /** Haftada bir GitHub'dan yeni sürüm sor. Varsayılan kapalı: Halat kendiliğinden ağa çıkmaz. */
+  updateCheck: boolean;
+  lastUpdateCheck: number;
 }
 
 const obj = (v: unknown): Record<string, unknown> =>
@@ -142,6 +150,11 @@ export function normalize(raw: unknown, legacyFontSize = 14, windows = false): P
         tabs: arr(obj(v).tabs).map((t) => savedNode(t)).filter((t) => t !== null),
       }))
       .filter((l) => l.id && l.name && l.tabs.length),
+    autoReconnect: bool(p.autoReconnect, true),
+    restoreSession: bool(p.restoreSession, true),
+    lastSession: arr(p.lastSession).map((t) => savedNode(t)).filter((t) => t !== null).slice(0, 30),
+    updateCheck: bool(p.updateCheck, false),
+    lastUpdateCheck: num(p.lastUpdateCheck, 0, 0, Number.MAX_SAFE_INTEGER),
   };
 }
 

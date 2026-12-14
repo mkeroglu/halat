@@ -1,5 +1,5 @@
 // Kart görünümü: Termius benzeri sunucu sayfası. Sunucu listesinin yerini alır.
-import type { Host } from "./api";
+import { hostLabel, type Host } from "./api";
 import { fill, h, icon, iconButton, menuUnder, type IconName, type MenuItem } from "./dom";
 import { L, lang } from "./i18n";
 import { matches } from "./input";
@@ -101,7 +101,7 @@ export class HomeView {
         {
           type: "button",
           class: "card-main",
-          title: `${host.user}@${host.address}:${host.port}`,
+          title: hostLabel(host, true),
           onclick: () => this.hooks.connect(host),
         },
         h("span", { class: "avatar" }, (host.name.trim()[0] ?? "?").toLocaleUpperCase(lang)),
@@ -109,7 +109,7 @@ export class HomeView {
           "span",
           { class: "card-text" },
           h("strong", {}, host.name),
-          h("small", { class: "mono" }, host.user ? `${host.user}@${host.address}` : host.address),
+          h("small", { class: "mono" }, hostLabel(host)),
           host.tags.length > 0 && h("span", { class: "tags" }, ...host.tags.map((t) => h("span", { class: "chip" }, t))),
         ),
         live > 0 && h("span", { class: "count live" }, String(live)),

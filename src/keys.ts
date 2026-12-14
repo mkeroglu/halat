@@ -9,6 +9,7 @@ export const ACTIONS = {
   splitDown: { keys: "Ctrl+Shift+E", label: L("Aşağı böl", "Split down") },
   closePane: { keys: "Ctrl+Shift+W", label: L("Paneli kapat", "Close pane") },
   zoom: { keys: "Ctrl+Shift+Z", label: L("Paneli büyüt veya küçült", "Zoom pane in or out") },
+  paneToTab: { keys: "Ctrl+Shift+M", label: L("Paneli yeni sekmeye taşı", "Move pane to a new tab") },
   broadcast: { keys: "Ctrl+Shift+B", label: L("Tüm panellere yaz", "Type in all panes") },
   focusLeft: { keys: "Alt+ArrowLeft", label: L("Soldaki panel", "Pane on the left") },
   focusRight: { keys: "Alt+ArrowRight", label: L("Sağdaki panel", "Pane on the right") },

@@ -16,12 +16,16 @@
 - Bitwarden CLI (`bw`) for password and SSH key items, including self-hosted Bitwarden and Vaultwarden.
 - Key files, password prompts and keyboard-interactive / 2FA logins.
 - Jump host chains. Each hop has its own login and host key check.
+- Agent forwarding (off by default), SOCKS5 and HTTP proxies, and OpenSSH user certificates.
+- Telnet and serial port connections for network devices and consoles.
+- Create an SSH key and add it to a server's `authorized_keys` from the terminal menu.
 - `~/.ssh/config` import.
 - OpenShift and Kubernetes: list nodes and pods, then open `oc debug` or `oc rsh` sessions.
 - Docker and Podman: open a shell in a running container. Halat uses bash when the container has it, otherwise sh.
 
 **Terminal**
-- Tabs and split panes, saved layouts, and typing in several panes at once.
+- Tabs and split panes, saved layouts, and typing in several panes at once. Rename and reorder tabs, and move a pane to its own tab.
+- Dropped connections reconnect by themselves, and the last tabs reopen after unlocking.
 - Production hosts are clearly marked, and Halat asks before broadcasting or running snippets on them.
 - `Ctrl+C` copies when text is selected and interrupts when it is not. Optional copy on select and paste warnings.
 - Dragging selects text even in programs that use the mouse, such as tmux, vim or full-screen Claude Code. Hold Shift to send the mouse to the program. Programs can copy to your clipboard with OSC 52, but can never read it.
@@ -37,7 +41,8 @@
 - Optional CPU, memory and disk status for Linux servers, with nothing to install.
 
 **Privacy**
-- Encrypted vault and encrypted backups. No telemetry, cloud account or automatic update checks.
+- Encrypted vault and encrypted backups. No telemetry or cloud account. The weekly update check is off unless you turn it on.
+- A local diagnostics log you can copy into a bug report.
 
 <details><summary>Card layout with the pink theme</summary>
 
@@ -124,9 +129,13 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 
 **Saved in the encrypted vault:** hosts, tunnels, snippets, settings and trusted host keys (Argon2id + XChaCha20-Poly1305). Language and theme are stored outside the vault because the lock screen needs them.
 
-**Never saved by Halat:** passwords, private keys, `BW_SESSION` and the master password. `bw` keeps its own encrypted vault. **Snippets, startup commands and session recordings can contain secrets if you put them there.** Recordings are plain text and off by default.
+**Never saved by Halat:** connection passwords, private keys, `BW_SESSION` and the master password. `bw` keeps its own encrypted vault. **Snippets, startup commands, a password typed into a proxy address and session recordings can contain secrets if you put them there.** All but recordings stay in the encrypted vault. Recordings are plain text and off by default. Keys you create with Halat are written only to the file you choose.
 
-- A changed host key blocks the connection. Unrequested forwarding channels are rejected.
+**Network:** Halat connects only to the hosts and proxies you set. The update check asks GitHub for the latest version number, and only if you turn it on. The diagnostics log stays on your computer and holds error messages, not passwords or keys.
+
+- A changed host key blocks the connection. Unrequested forwarding channels are rejected, including agent channels when agent forwarding is off.
+- **Agent forwarding lets anyone with root on that server use your keys while you are connected.** Turn it on only for servers you trust. Bitwarden asks before each signature, which limits this.
+- **Telnet is not encrypted.** Use it only on a trusted management network.
 - A saved password is only sent to a password prompt, never to an OTP prompt.
 - File names from servers cannot write outside the download folder, and downloads never overwrite local files. Uploads ask before overwriting.
 - Each tunnel uses its own SSH connection, so a stalled tunnel does not freeze terminals.
@@ -146,12 +155,15 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 |---|---|
 | Vault, backup, file name safety, SOCKS5, settings and input logic | Unit tests on Linux and Windows for every change |
 | SSH agent, jump hosts, 2FA, host key changes, all tunnel types, SFTP, server status and recording | Real OpenSSH server (2FA: test SSH server) on Linux for every change |
+| Agent forwarding, user certificates, HTTP proxy, adding a key to `authorized_keys` and logging in with it | Real OpenSSH server on Linux for every change |
+| Telnet and serial port | Test telnet server and a pseudo-terminal acting as the device, for every change. **Not tested with real hardware** |
+| Moving a pane to a new tab and reopening the last tabs | Real app on a virtual Linux display for every change |
 | Copy, paste, `Ctrl+C`, mouse selection, OSC 52, broadcast and Docker shells | Real app on a virtual Linux display for every change |
 | `.deb` and `.AppImage` | Installed or started, then the app tests are run for every release |
 | Small installer, `Ctrl+C` / `Ctrl+V` and broadcast on Windows | Tested manually with a 0.3.0 release candidate on Windows Server 2022 |
 | `bw` with Vaultwarden | Tested manually on Linux |
 | Bitwarden desktop agent on Windows | Tested manually with v0.1.0 on Windows Server 2022 |
-| `oc` integration | Argument tests and a simulated `oc`. **Not tested with a real cluster** |
+| `oc` integration | Argument tests and a simulated `oc`. Listing contexts, nodes, namespaces and pods tested manually against a real OpenShift cluster. **`oc debug` and `oc rsh` not tested on a real cluster** |
 | `.rpm`, macOS, and `bw` login with 2FA | **Not tested** |
 
 ## Development

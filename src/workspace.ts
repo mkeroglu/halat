@@ -1,5 +1,5 @@
 import type { Host, Target } from "./api";
-import { ask, h, icon, iconButton, toast } from "./dom";
+import { ask, askText, h, icon, iconButton, popupMenu, toast } from "./dom";
 import { L } from "./i18n";
 import { isTerminalReport } from "./input";
 import type { Action } from "./keys";
@@ -17,6 +17,8 @@ interface Tab {
   active: string;
   zoomed: boolean;
   broadcast: boolean;
+  /** Kullanıcının verdiği ad; boşsa etkin panelin adı gösterilir. */
+  name: string;
 }
 
 export interface WorkspaceHooks {
@@ -29,6 +31,7 @@ export interface WorkspaceHooks {
   /** Kullanıcı bir sekmeye geçti ya da yeni sekme açıldı. */
   selected(): void;
   shortcut(e: KeyboardEvent): boolean;
+  installKey(p: Pane, session: number): void;
 }
 
 export class Workspace {
@@ -38,6 +41,8 @@ export class Workspace {
   readonly overlay = h("div", { class: "stage-overlay", hidden: true });
   private tabs: Tab[] = [];
   private current: Tab | null = null;
+  /** Sürüklenen sekme */
+  private dragging: Tab | null = null;
 
   constructor(private hooks: WorkspaceHooks, private empty: HTMLElement) {
     this.el.append(empty, this.overlay);
@@ -99,7 +104,7 @@ export class Workspace {
     pane.focus();
   }
 
-  private addTab(tree: Node, panes: Pane[]) {
+  private addTab(tree: Node, panes: Pane[], mount = true) {
     const tab: Tab = {
       el: h("div", { class: "tab-view" }),
       tree,
@@ -107,12 +112,13 @@ export class Workspace {
       active: panes[0].id,
       zoomed: false,
       broadcast: false,
+      name: "",
     };
     this.tabs.push(tab);
     this.el.append(tab.el);
     tab.el.append(...panes.map((p) => p.el));
     this.select(tab);
-    for (const p of panes) p.mount();
+    if (mount) for (const p of panes) p.mount();
   }
 
   /** Etkin panelin yanına açar; açık sekme yoksa yeni sekme oluşturur. */
@@ -196,9 +202,43 @@ export class Workspace {
       },
       changed: () => this.refresh(),
       shortcut: this.hooks.shortcut,
+      toTab: (p) => this.toTab(p),
+      installKey: (p, s) => this.hooks.installKey(p, s),
     };
     // Aynı sunucunun panelleri kaydı paylaşmasın.
     return new Pane(target.kind === "ssh" ? { kind: "ssh", host: { ...target.host } } : target, hooks);
+  }
+
+  /** Paneli bulunduğu sekmeden çıkarıp kendi sekmesine taşır; oturum kesilmez. */
+  toTab(p: Pane) {
+    const from = this.tabOf(p);
+    if (!from) return;
+    if (from.panes.size === 1) {
+      toast(L("Panel zaten kendi sekmesinde", "This pane already has its own tab"));
+      return;
+    }
+    from.tree = removeLeaf(from.tree, p.id) ?? from.tree;
+    from.panes.delete(p.id);
+    if (from.active === p.id) from.active = leaves(from.tree)[0];
+    from.zoomed = false;
+    this.addTab(leaf(p.id), [p], false);
+    p.focus();
+  }
+
+  private async renameTab(tab: Tab) {
+    const name = await askText(L("Sekmeye ad ver", "Rename tab"), L("Ad (boş: panelin adı)", "Name (empty: the pane's name)"), tab.name);
+    if (name === null) return;
+    tab.name = name.trim().slice(0, 60);
+    this.refresh();
+    this.focus();
+  }
+
+  private moveTab(tab: Tab, to: number) {
+    const from = this.tabs.indexOf(tab);
+    if (from < 0 || from === to) return;
+    this.tabs.splice(from, 1);
+    this.tabs.splice(Math.max(0, Math.min(to, this.tabs.length)), 0, tab);
+    this.refresh();
   }
 
   private tabOf(p: Pane) {
@@ -420,6 +460,39 @@ export class Workspace {
             role: "tab",
             "aria-selected": String(t === this.current),
             "data-state": p?.state,
+            draggable: "true",
+            title: L("Çift tık: ad ver. Sürükle: sırala.", "Double-click: rename. Drag: reorder."),
+            ondragstart: (e: DragEvent) => {
+              this.dragging = t;
+              e.dataTransfer?.setData("text/plain", "");
+              if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+            },
+            ondragend: () => (this.dragging = null),
+            ondragover: (e: DragEvent) => {
+              if (!this.dragging) return;
+              e.preventDefault();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+            },
+            ondrop: (e: DragEvent) => {
+              e.preventDefault();
+              const dragged = this.dragging;
+              this.dragging = null;
+              if (!dragged || dragged === t) return;
+              const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+              const after = e.clientX > box.left + box.width / 2;
+              const others = this.tabs.filter((x) => x !== dragged);
+              this.moveTab(dragged, others.indexOf(t) + (after ? 1 : 0));
+            },
+            ondblclick: (e: MouseEvent) => {
+              if (!(e.target as Element).closest("button")) void this.renameTab(t);
+            },
+            oncontextmenu: (e: MouseEvent) => {
+              e.preventDefault();
+              popupMenu(e.clientX, e.clientY, [
+                { label: L("Ad ver…", "Rename…"), run: () => void this.renameTab(t) },
+                { label: L("Sekmeyi kapat", "Close tab"), icon: "close", run: () => void this.closeTab(t) },
+              ]);
+            },
             onmousedown: (e: MouseEvent) => {
               if (e.button === 1) {
                 e.preventDefault();
@@ -432,7 +505,7 @@ export class Workspace {
             },
           },
           h("span", { class: "pane-dot" }),
-          h("span", { class: "tab-title" }, p?.title ?? ""),
+          h("span", { class: "tab-title" }, t.name || (p?.title ?? "")),
           t.panes.size > 1 && h("span", { class: "count" }, String(t.panes.size)),
           t.broadcast && icon("broadcast"),
           iconButton("close", L("Sekmeyi kapat", "Close tab"), () => void this.closeTab(t)),

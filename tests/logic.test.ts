@@ -125,3 +125,12 @@ test("yeni ayarların varsayılanları", () => {
   assert.deepEqual([q.layout, q.mouseSelect, q.osc52], ["cards", "program", false]);
   assert.equal(normalize({ layout: "x" }).layout, "classic");
 });
+
+import { newer } from "../src/update.ts";
+
+test("sürüm karşılaştırma", () => {
+  assert.equal(newer("v0.10.0", "0.9.9"), true);
+  assert.equal(newer("0.5.0", "0.5.0"), false);
+  assert.equal(newer("v0.4.2", "0.5.0"), false);
+  assert.equal(newer("1.0.0-rc1", "0.9.0"), true);
+});

@@ -1,4 +1,4 @@
-import { api, type AgentStatus, type Auth, type BwItem, type Host, type SshConfigEntry, type Target } from "./api";
+import { api, hostLabel, protocolOf, type AgentStatus, type Auth, type BwItem, type Host, type Protocol, type SshConfigEntry, type Target } from "./api";
 import { ask, busy, check, errorText, field, fill, h, icon, modal, refocus, segments, select, toast, type IconName } from "./dom";
 import { L } from "./i18n";
 import { matches } from "./input";
@@ -16,6 +16,8 @@ const formError = (text = "") => h("p", { class: "form-error", role: "alert" }, 
 type Open = (t: Target, where: "tab" | "row" | "col") => void;
 export interface Extra { name: string; hint: string; icon: IconName; run: () => void }
 type Item = { target: Target } | { extra: Extra };
+
+const WINDOWS = navigator.userAgent.includes("Windows");
 
 export function palette(hosts: Host[], open: Open, extras: Extra[] | null) {
   const splitOnly = extras === null;
@@ -43,7 +45,7 @@ export function palette(hosts: Host[], open: Open, extras: Extra[] | null) {
       },
       host ? h("span", { class: "dot" }) : icon("extra" in item ? item.extra.icon : "terminal"),
       h("strong", {}, "extra" in item ? item.extra.name : (host?.name ?? localName)),
-      host && h("span", { class: "muted mono" }, `${host.user}@${host.address}`),
+      host && h("span", { class: "muted mono" }, hostLabel(host)),
       host?.group && h("span", { class: "chip" }, host.group),
       "extra" in item && h("span", { class: "muted" }, item.extra.hint),
     );
@@ -172,6 +174,10 @@ export function hostDialog(host: Host | null, all: Host[], prefs: Prefs, done: (
   const address = textInput(host?.address, { placeholder: L("10.0.0.10 veya bastion.lab", "10.0.0.10 or bastion.lab"), required: true });
   const port = h("input", { type: "number", min: "1", max: "65535", value: host?.port ?? 22, required: true });
   const user = textInput(host?.user, { placeholder: "core" });
+  let proto: Protocol = protocolOf(host ?? {});
+  const BAUDS = ["1200", "2400", "4800", "9600", "19200", "38400", "57600", "115200"];
+  const baud = select(BAUDS.map((b): [string, string] => [b, b]), String(host?.baud || 9600));
+  const devices = h("datalist", { id: "serial-ports" });
   const group = textInput(host?.group, { list: "groups", placeholder: L("Üretim", "Production") });
   const tags = textInput(host?.tags.join(", "), { placeholder: "ocp, db" });
   const groups = [...new Set(all.map((x) => x.group).filter(Boolean))];
@@ -218,6 +224,15 @@ export function hostDialog(host: Host | null, all: Host[], prefs: Prefs, done: (
   );
   const keepalive = h("input", { type: "number", min: "0", max: "3600", value: host?.keepaliveSecs ?? "", placeholder: L("Genel ayar", "Global setting") });
   const startup = textInput(host?.startup, { placeholder: "tmux new -A -s main" });
+  const forward = check(
+    L("Agent'ı sunucuya ilet (ssh -A)", "Forward the agent to the server (ssh -A)"),
+    host?.forwardAgent ?? false,
+    L(
+      "Sunucudan başka sunuculara ve git'e anahtarınla bağlanabilirsin. Sunucunun root'u da anahtarlarını kullanabilir; yalnızca güvendiğin sunucuda aç.",
+      "Lets you reach other servers and git from this server with your keys. The server's root can use your keys too, so only turn it on for servers you trust.",
+    ),
+  );
+  const proxy = textInput(host?.proxy, { placeholder: L("Genel ayar", "Global setting") });
   const look = overrideFields(readOverrides(host?.overrides), prefs, L("Grup veya genel ayar", "Group or global setting"));
   const more = h(
     "details",
@@ -226,18 +241,23 @@ export function hostDialog(host: Host | null, all: Host[], prefs: Prefs, done: (
     h(
       "div",
       { class: "grid" },
-      h("div", { class: "span-4" }, field("Jump host", jump, L("Önce bu sunucuya bağlanılır. Kimliği ve sunucu anahtarı ayrıca doğrulanır.", "Connects through this host first. Its login and host key are checked separately."))),
-      h("div", { class: "span-2" }, field(L("Keepalive (saniye)", "Keepalive (seconds)"), keepalive, L("0 yazarsan kapanır", "0 turns it off"))),
+      h("div", { class: "span-4", "data-only": "ssh" }, field("Jump host", jump, L("Önce bu sunucuya bağlanılır. Kimliği ve sunucu anahtarı ayrıca doğrulanır.", "Connects through this host first. Its login and host key are checked separately."))),
+      h("div", { class: "span-2", "data-only": "ssh" }, field(L("Keepalive (saniye)", "Keepalive (seconds)"), keepalive, L("0 yazarsan kapanır", "0 turns it off"))),
       h("div", { class: "span-6" }, field(L("Bağlanınca çalıştır", "Run after connecting"), startup, L("Parola yazma.", "Do not put passwords here."))),
+      h("div", { class: "span-6", "data-only": "ssh telnet" }, field(L("Vekil sunucu (proxy)", "Proxy"), proxy,
+        L("socks5://sunucu:1080 veya http://sunucu:3128. Vekili kapatmak için direct yaz.", "socks5://host:1080 or http://host:3128. Type direct to bypass the proxy."))),
+      h("div", { class: "span-6", "data-only": "ssh" }, forward.el),
     ),
     look.el,
   );
-  more.open = !!(host?.jumpHost || host?.startup || Object.keys(readOverrides(host?.overrides)).length);
+  more.open = !!(host?.jumpHost || host?.startup || host?.forwardAgent || host?.proxy || Object.keys(readOverrides(host?.overrides)).length);
 
   const read = (): Host => {
-    if (auth.kind === "bitwarden" && !auth.itemId) throw L("Bir Bitwarden kaydı seç", "Choose a Bitwarden item");
-    if (auth.kind === "keyFile" && !auth.path.trim()) throw L("Anahtar dosyasının yolunu yaz", "Enter the key file path");
-    if (auth.kind !== "bitwarden" && !user.value.trim()) throw L("Kullanıcı adı gerekli", "A username is required");
+    if (proto === "ssh") {
+      if (auth.kind === "bitwarden" && !auth.itemId) throw L("Bir Bitwarden kaydı seç", "Choose a Bitwarden item");
+      if (auth.kind === "keyFile" && !auth.path.trim()) throw L("Anahtar dosyasının yolunu yaz", "Enter the key file path");
+      if (auth.kind !== "bitwarden" && !user.value.trim()) throw L("Kullanıcı adı gerekli", "A username is required");
+    }
     return {
       id: host?.id ?? "",
       name: name.value,
@@ -252,7 +272,31 @@ export function hostDialog(host: Host | null, all: Host[], prefs: Prefs, done: (
       startup: startup.value.trim(),
       keepaliveSecs: keepalive.value === "" ? null : Number(keepalive.value),
       overrides: look.read(),
+      protocol: proto,
+      baud: Number(baud.value),
+      forwardAgent: proto === "ssh" && forward.input.checked,
+      proxy: proxy.value.trim(),
     };
+  };
+  const telnetWarning = h("small", { class: "warn-text" }, L(
+    "Telnet şifresizdir: yazdıkların ve parolalar ağda açık gider. Yalnızca güvenli yönetim ağındaki cihazlar için kullan.",
+    "Telnet is not encrypted: what you type, including passwords, crosses the network in plain text. Use it only for devices on a trusted management network.",
+  ));
+  const applyProto = () => {
+    for (const el of body.querySelectorAll<HTMLElement>("[data-only]")) {
+      el.hidden = !el.dataset.only!.split(" ").includes(proto);
+    }
+    telnetWarning.hidden = proto !== "telnet";
+    if (proto === "telnet" && port.value === "22") port.value = "23";
+    if (proto === "ssh" && port.value === "23") port.value = "22";
+    if (proto === "serial") {
+      address.placeholder = WINDOWS ? "COM3" : "/dev/ttyUSB0";
+      address.setAttribute("list", "serial-ports");
+      void api.serialPorts().then((list) => devices.replaceChildren(...list.map((d) => h("option", { value: d }))), () => {});
+    } else {
+      address.placeholder = L("10.0.0.10 veya bastion.lab", "10.0.0.10 or bastion.lab");
+      address.removeAttribute("list");
+    }
   };
   const save = h("button", { class: "btn primary", type: "submit" }, L("Kaydet", "Save"));
   const submit = () =>
@@ -295,20 +339,28 @@ export function hostDialog(host: Host | null, all: Host[], prefs: Prefs, done: (
       "form",
       { onsubmit: (e: Event) => (e.preventDefault(), void submit()) },
       h("datalist", { id: "groups" }, ...groups.map((g) => h("option", { value: g }))),
+      devices,
+      h("div", { class: "field" }, h("span", {}, L("Bağlantı türü", "Connection type")),
+        segments(L("Bağlantı türü", "Connection type"), [["ssh", "SSH"], ["telnet", "Telnet"], ["serial", L("Seri port", "Serial port")]] as [Protocol, string][], proto, (p) => {
+          proto = p;
+          applyProto();
+        }),
+        telnetWarning),
       h(
         "div",
         { class: "grid" },
         h("div", { class: "span-4" }, field(L("Adres", "Address"), address)),
-        h("div", { class: "span-2" }, field("Port", port)),
+        h("div", { class: "span-2", "data-only": "ssh telnet" }, field("Port", port)),
+        h("div", { class: "span-2", "data-only": "serial" }, field(L("Hız (baud)", "Speed (baud)"), baud)),
         h("div", { class: "span-3" }, field(L("Görünen ad", "Display name"), name)),
-        h("div", { class: "span-3" }, field(L("Kullanıcı", "User"), user)),
+        h("div", { class: "span-3", "data-only": "ssh" }, field(L("Kullanıcı", "User"), user)),
         h("div", { class: "span-3" }, field(L("Grup", "Group"), group)),
         h("div", { class: "span-3" }, field(L("Etiketler", "Tags"), tags, L("Virgülle ayır", "Separate with commas"))),
       ),
       h("div", { class: "field" }, h("span", {}, L("Renk", "Color")), swatches),
       h(
         "div",
-        { class: "field" },
+        { class: "field", "data-only": "ssh" },
         h("span", {}, L("Kimlik yöntemi", "Authentication")),
         segments(L("Kimlik yöntemi", "Authentication"), authKinds, auth.kind, (kind) => {
           auth = emptyAuth(kind, host?.auth);
@@ -338,6 +390,7 @@ export function hostDialog(host: Host | null, all: Host[], prefs: Prefs, done: (
       ),
     ),
   );
+  applyProto();
   address.focus();
 }
 

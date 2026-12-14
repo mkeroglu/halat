@@ -14,12 +14,16 @@
 - Parola ve SSH anahtarı kayıtları için Bitwarden CLI (`bw`). Self-hosted Bitwarden ve Vaultwarden ile çalışır.
 - Anahtar dosyası, parola sorma ve keyboard-interactive / 2FA.
 - Jump host zinciri. Her sunucunun kimliği ve sunucu anahtarı ayrı doğrulanır.
+- Agent iletimi (varsayılan kapalı), SOCKS5 ve HTTP vekil sunucu, OpenSSH kullanıcı sertifikaları.
+- Ağ cihazları ve konsollar için Telnet ve seri port.
+- Terminal menüsünden SSH anahtarı oluşturma ve sunucunun `authorized_keys` dosyasına ekleme.
 - `~/.ssh/config` içe aktarma.
 - OpenShift ve Kubernetes: node ve pod'ları listeleyip `oc debug` veya `oc rsh` açma.
 - Docker ve Podman: çalışan container'da kabuk açma. Varsa bash, yoksa sh kullanılır.
 
 **Terminal**
-- Sekmeler, bölünmüş paneller, kayıtlı düzenler ve birden fazla panele aynı anda yazma.
+- Sekmeler, bölünmüş paneller, kayıtlı düzenler ve birden fazla panele aynı anda yazma. Sekmeye ad verme, sürükleyip sıralama, paneli kendi sekmesine taşıma.
+- Kopan bağlantı kendiliğinden yeniden kurulur, kasa açılınca son sekmeler geri gelir.
 - Üretim sunucuları belirgin işaretlenir. Yayın ve snippet öncesinde onay istenir.
 - Metin seçiliyken `Ctrl+C` kopyalar, değilse komutu durdurur. Seçince kopyalama ve yapıştırma uyarısı ayarlanabilir.
 - tmux, vim veya tam ekran Claude Code gibi fareyi kullanan programlarda da sürükleme metin seçer. Fareyi programa göndermek için Shift'i basılı tut. Programlar OSC 52 ile panoya yazabilir, panoyu okuyamaz.
@@ -35,7 +39,8 @@
 - Linux sunucularda isteğe bağlı CPU, RAM ve disk durumu. Sunucuya bir şey kurulmaz.
 
 **Gizlilik**
-- Şifreli kasa ve yedek. Telemetri, bulut hesabı veya otomatik güncelleme denetimi yok.
+- Şifreli kasa ve yedek. Telemetri ve bulut hesabı yok. Haftalık güncelleme denetimi sen açmadıkça kapalı.
+- Hata bildirmek için kopyalanabilen yerel tanı günlüğü.
 
 ## Kurulum
 
@@ -112,9 +117,13 @@ Açık bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 
 **Şifreli kasada tutulanlar:** sunucular, tüneller, snippet'ler, ayarlar ve güvenilen sunucu anahtarları (Argon2id + XChaCha20-Poly1305). Dil ve tema, kilit ekranında gerektiği için kasanın dışında tutulur.
 
-**Halat'ın kaydetmedikleri:** parolalar, özel anahtarlar, `BW_SESSION` ve ana parola. `bw` kendi şifreli kasasını tutar. **Snippet, başlangıç komutu ve oturum kayıtlarına sır yazılırsa veya ekranda sır görünürse bunlar da kaydedilir.** Oturum kaydı düz metindir ve varsayılan olarak kapalıdır.
+**Halat'ın kaydetmedikleri:** bağlantı parolaları, özel anahtarlar, `BW_SESSION` ve ana parola. `bw` kendi şifreli kasasını tutar. **Snippet, başlangıç komutu, vekil adresine yazılan parola ve oturum kayıtlarına sır yazılırsa veya ekranda sır görünürse bunlar da kaydedilir.** Oturum kaydı dışındakiler şifreli kasada durur. Oturum kaydı düz metindir ve varsayılan olarak kapalıdır. Halat ile oluşturulan anahtarlar yalnızca seçtiğin dosyaya yazılır.
 
-- Sunucu anahtarı değişirse bağlantı engellenir. İstenmeyen yönlendirme kanalları reddedilir.
+**Ağ:** Halat yalnızca senin girdiğin sunuculara ve vekillere bağlanır. Güncelleme denetimi, sen açarsan GitHub'a yalnızca son sürüm numarasını sorar. Tanı günlüğü bilgisayarında kalır; hata mesajı tutar, parola ve anahtar tutmaz.
+
+- Sunucu anahtarı değişirse bağlantı engellenir. İstenmeyen yönlendirme kanalları reddedilir; agent iletimi kapalıyken agent kanalı da.
+- **Agent iletimi açıkken o sunucuda root olan herkes, bağlı kaldığın sürece anahtarlarını kullanabilir.** Yalnızca güvendiğin sunucuda aç. Bitwarden her imzadan önce onay sorduğu için bu riski sınırlar.
+- **Telnet şifresizdir.** Yalnızca güvenli yönetim ağında kullan.
 - Kayıtlı parola yalnızca parola sorusuna yazılır, OTP sorusuna yazılmaz.
 - Sunucudaki dosya adları indirme klasörünün dışına yazamaz. İndirme var olan dosyayı değiştirmez, yükleme önce sorar.
 - Her tünel ayrı SSH bağlantısı kullanır, takılan tünel terminali dondurmaz.
@@ -134,12 +143,15 @@ Açık bildirmek için [SECURITY.md](SECURITY.md) dosyasına bak.
 |---|---|
 | Kasa, yedek, dosya adı güvenliği, SOCKS5, ayar ve girdi mantığı | Her değişiklikte Linux ve Windows'ta birim test |
 | SSH agent, jump host, 2FA, anahtar değişikliği, tüm tünel türleri, SFTP, sunucu durumu, kayıt | Her değişiklikte Linux'ta gerçek OpenSSH (2FA: test SSH sunucusu) |
+| Agent iletimi, kullanıcı sertifikası, HTTP vekil, `authorized_keys`'e anahtar ekleyip onunla girme | Her değişiklikte Linux'ta gerçek OpenSSH |
+| Telnet ve seri port | Her değişiklikte test telnet sunucusu ve cihaz gibi davranan sahte terminal. **Gerçek donanımla denenmedi** |
+| Paneli yeni sekmeye taşıma, son sekmeleri geri getirme | Her değişiklikte sanal Linux ekranında gerçek uygulama |
 | Kopyala/yapıştır, `Ctrl+C`, fareyle seçim, OSC 52, yayın, Docker kabuğu | Her değişiklikte sanal Linux ekranında gerçek uygulama |
 | `.deb` ve `.AppImage` | Her sürümde kurulur veya başlatılır, ardından arayüz testleri çalışır |
 | Windows'ta küçük kurulum, `Ctrl+C` / `Ctrl+V` ve yayın | 0.3.0 sürüm adayıyla Windows Server 2022'de elle |
 | `bw` ve Vaultwarden | Linux'ta elle |
 | Windows'ta Bitwarden masaüstü agent'ı | v0.1.0 ile Windows Server 2022'de elle |
-| `oc` | Argüman testleri ve sahte `oc`. **Gerçek cluster'da denenmedi** |
+| `oc` | Argüman testleri ve sahte `oc`. Context, node, namespace ve pod listesi gerçek OpenShift cluster'ında elle. **`oc debug` ve `oc rsh` gerçek cluster'da denenmedi** |
 | `.rpm`, macOS ve 2FA ile `bw` girişi | **Denenmedi** |
 
 ## Geliştirme

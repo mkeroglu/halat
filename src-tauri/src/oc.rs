@@ -198,3 +198,25 @@ mod tests {
         assert!(parse_pods("hata").is_err());
     }
 }
+
+/// Gerçek cluster'da yalnızca okuma: `HALAT_OC_CONTEXT=<context> cargo test oc::real -- --ignored`
+/// debug ve rsh cluster'da pod oluşturduğu için burada çalıştırılmaz.
+#[cfg(test)]
+mod real {
+    use super::*;
+
+    #[tokio::test]
+    #[ignore]
+    async fn lists_contexts_nodes_namespaces_and_pods() {
+        let Ok(context) = std::env::var("HALAT_OC_CONTEXT") else { return };
+        let c = contexts("").await.unwrap();
+        assert!(c.all.contains(&context), "{context} yok: {:?}", c.all);
+        let nodes = nodes("", &context).await.unwrap();
+        assert!(!nodes.is_empty());
+        let ns = namespaces("", &context).await.unwrap();
+        assert!(ns.iter().any(|n| n == "openshift-dns"), "{ns:?}");
+        let pods = pods("", &context, "openshift-dns").await.unwrap();
+        assert!(!pods.is_empty());
+        eprintln!("{} node, {} namespace, openshift-dns'te {} pod", nodes.len(), ns.len(), pods.len());
+    }
+}

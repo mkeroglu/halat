@@ -6,7 +6,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { readText, writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { api, type SessionEvent, type Stats, type Target } from "./api";
+import { api, hostLabel, protocolOf, type SessionEvent, type Stats, type Target } from "./api";
 import { ask, errorText, h, icon, iconButton, popupMenu, toast } from "./dom";
 import { L } from "./i18n";
 import { clipboardKey, findHighlights, formatBytes, osc7Path, parseOsc52, pasteNeedsConfirm } from "./input";
@@ -28,7 +28,16 @@ export interface PaneHooks {
   action(a: Action, p: Pane): void;
   changed(): void;
   shortcut(e: KeyboardEvent): boolean;
+  /** Paneli kendi sekmesine taşır. */
+  toTab(p: Pane): void;
+  /** Açık anahtarı bu sunucunun authorized_keys dosyasına ekleme penceresi */
+  installKey(p: Pane, session: number): void;
 }
+
+/** Bağlantı koparsa bekleme süreleri (saniye); sonra vazgeçilir. */
+const RETRY_DELAYS = [2, 5, 10, 20, 30, 60];
+/** Bu hatalarda yeniden denemek anlamsız ya da tehlikeli. */
+const NO_RETRY = /iptal|cancel|ANAHTARI DEĞİŞMİŞ|HOST KEY CHANGED|reddedildi|rejected|onaylanmadı|not accepted/i;
 
 const MAC = navigator.platform.startsWith("Mac");
 const MAX_DECORATIONS = 400;
@@ -73,6 +82,10 @@ export class Pane {
   private prodEl = h("span", { class: "prod" }, L("ÜRETİM", "PRODUCTION"));
   private unacked = 0;
   private resizeTimer = 0;
+  private retry = 0;
+  private retryTimer = 0;
+  /** Bağlantı kurulmuş ve sonra kopmuşsa otomatik yeniden denenir. */
+  private retrying = false;
   private cwdTimer = 0;
   /** Yapıştırma tek tek panellere yapılırken yayın tekrar devreye girmesin. */
   private direct = false;
@@ -161,7 +174,7 @@ export class Pane {
 
   private get subtitle(): string {
     const t = this.target;
-    if (t.kind === "ssh") return `${t.host.user ? t.host.user + "@" : ""}${t.host.address}`;
+    if (t.kind === "ssh") return hostLabel(t.host);
     if (t.kind === "oc") return t.oc.op === "debug" ? "oc debug" : `${t.oc.namespace} · ${t.oc.container}`;
     if (t.kind === "docker") return `${t.docker.image}${t.docker.root ? " · root" : ""}`;
     return this.title;
@@ -177,7 +190,12 @@ export class Pane {
 
   /** SFTP gibi özellikler için açık SSH oturumunun numarası */
   get sshSession(): number | null {
-    return this.target.kind === "ssh" && this.state === "connected" ? this.session : null;
+    // Telnet ve seri portta SFTP, durum ve klasör takibi yok.
+    return this.isSsh && this.state === "connected" ? this.session : null;
+  }
+
+  get isSsh(): boolean {
+    return this.target.kind === "ssh" && protocolOf(this.target.host) === "ssh";
   }
 
   applyPrefs() {
@@ -221,7 +239,13 @@ export class Pane {
     }
     this.term.onData((d) => {
       if (this.state === "closed") {
-        if (d === "\r") void this.connect();
+        if (d === "\r") {
+          this.retry = 0;
+          void this.connect();
+        } else if (d === "\x1b" && this.retryTimer) {
+          this.stopRetry();
+          this.term.write(`\x1b[90m${L("Otomatik yeniden bağlanma durduruldu. Enter: bağlan.", "Automatic reconnect stopped. Enter: connect.")}\x1b[0m\r\n`);
+        }
         return;
       }
       if (this.direct) return this.send(d);
@@ -328,6 +352,15 @@ export class Pane {
         run: () => this.toggleMute(),
       },
       { label: L("Yeniden bağlan", "Reconnect"), icon: "refresh", disabled: this.state !== "closed", run: () => (void this.connect(), this.focus()) },
+      { label: L("Yeni sekmeye taşı", "Move to new tab"), hint: hint("paneToTab"), run: () => this.hooks.toTab(this) },
+      ...(this.isSsh
+        ? [{
+            label: L("SSH anahtarımı bu sunucuya ekle…", "Add my SSH key to this server…"),
+            icon: "key" as const,
+            disabled: this.sshSession === null,
+            run: () => this.sshSession !== null && this.hooks.installKey(this, this.sshSession),
+          }]
+        : []),
     ]);
   }
 
@@ -402,8 +435,17 @@ export class Pane {
 
   // ---- Bağlantı ----
 
+  private stopRetry() {
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
+    this.retrying = false;
+    this.retry = 0;
+  }
+
   async connect() {
     if (this.disposed) return;
+    clearTimeout(this.retryTimer);
+    this.retryTimer = 0;
     const run = ++this.run;
     this.session = null;
     this.unacked = 0;
@@ -460,6 +502,8 @@ export class Pane {
         this.setStatus(e.text);
         break;
       case "connected":
+        this.retry = 0;
+        this.retrying = this.target.kind === "ssh";
         this.setState("connected");
         this.setStatus("");
         this.updateStats();
@@ -490,7 +534,19 @@ export class Pane {
       // Fare ve özel yapıştırma modlarını kapat, imleci göster.
       const reset = "\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l\x1b[?2004l\x1b[?25h\x1b[0m";
       const ended = L("Oturum kapandı.", "Session closed.");
-      const again = L("Yeniden bağlanmak için Enter'a bas.", "Press Enter to reconnect.");
+      let again = L("Yeniden bağlanmak için Enter'a bas.", "Press Enter to reconnect.");
+      // Kullanıcı çıkış yapmadıysa (hata ile kapandıysa) kısa aralıklarla yeniden dene.
+      const auto = reason && this.retrying && this.hooks.prefs().autoReconnect && !NO_RETRY.test(reason);
+      if (auto && this.retry < RETRY_DELAYS.length) {
+        const wait = RETRY_DELAYS[this.retry++];
+        again = L(
+          `${wait} sn sonra yeniden bağlanılacak (${this.retry}/${RETRY_DELAYS.length}). Enter: şimdi, Esc: vazgeç.`,
+          `Reconnecting in ${wait}s (${this.retry}/${RETRY_DELAYS.length}). Enter: now, Esc: stop.`,
+        );
+        this.retryTimer = window.setTimeout(() => void this.connect(), wait * 1000);
+      } else {
+        this.stopRetry();
+      }
       this.term.write(
         `${leaveAlt}${reset}\r\n${reason ? `\x1b[31m${reason}` : `\x1b[90m${ended}`}\x1b[0m\r\n\x1b[90m${again}\x1b[0m\r\n`,
       );
@@ -696,6 +752,7 @@ export class Pane {
 
   dispose() {
     this.disposed = true;
+    clearTimeout(this.retryTimer);
     this.onCwd = null;
     clearTimeout(this.cwdTimer);
     this.clearOverlay();

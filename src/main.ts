@@ -7,31 +7,34 @@ import "@fontsource/jetbrains-mono/700.css";
 import "@xterm/xterm/css/xterm.css";
 import "./styles.css";
 
-import { api, type Host, type Settings, type Target } from "./api";
+import { api, hostLabel, type Host, type Settings, type Target } from "./api";
 import { bitwardenDialog, groupDialog, hostDialog, palette, sshConfigDialog, type Extra } from "./dialogs";
 import { dockerDialog } from "./docker";
 import { HomeView } from "./home";
 import {
-  ask, askText, busy, closeModals, errorText, field, h, icon, iconButton, logo, menuUnder, segments, toast, type MenuItem,
+  ask, askText, closeModals, errorText, h, icon, iconButton, logo, menuUnder, segments, toast, type MenuItem,
 } from "./dom";
 import { FilesPanel } from "./files";
-import { L, lang, saveLang, type Lang } from "./i18n";
+import { L, lang } from "./i18n";
 import { isBrowserShortcut, matches } from "./input";
 import { actionFor, keysFor, pretty, type Action } from "./keys";
 import { openshiftDialog } from "./openshift";
 import { FONT_MAX, FONT_MIN, normalize, type Prefs } from "./prefs";
-import { settingsDialog } from "./settings";
+import { settingsDialog, VERSION } from "./settings";
 import { SnippetsPanel } from "./snippets";
 import { applyUiTheme, hostColor, onThemeChange } from "./theme";
 import { applyFrame, confirmClose, dragRegion, windowControls } from "./titlebar";
 import { TunnelsPanel } from "./tunnels";
 import { Workspace } from "./workspace";
+import { logUiErrors, SessionSaver, weeklyUpdateCheck } from "./background";
+import { renderLock } from "./lock";
+import { installKeyDialog } from "./sshkeys";
 
 const root = document.getElementById("app")!;
 const WINDOWS = navigator.userAgent.includes("Windows");
 let hosts: Host[] = [];
 let settings: Settings = {
-  agentSocket: "", bwPath: "", fontSize: 14, autoLockMinutes: 30, keepaliveSecs: 30, ocPath: "", logDir: "", dockerPath: "",
+  agentSocket: "", bwPath: "", fontSize: 14, autoLockMinutes: 30, keepaliveSecs: 30, ocPath: "", logDir: "", dockerPath: "", proxy: "",
 };
 let prefs: Prefs = normalize(null, 14, WINDOWS);
 let locked = true;
@@ -103,9 +106,26 @@ const workspace = new Workspace(
       updateHome();
     },
     shortcut: (e) => handleShortcut(e),
+    installKey: (p, session) => {
+      if (p.target.kind !== "ssh") return;
+      const host = p.target.host;
+      installKeyDialog(session, host, async (path) => {
+        const use = await ask(
+          L("Bu sunucu yeni anahtarla mı bağlansın?", "Use the new key for this host?"),
+          L(`${host.name} bundan sonra ${path} anahtarıyla bağlanır.`, `${host.name} will connect with ${path} from now on.`),
+          L("Evet, kullan", "Yes, use it"),
+        );
+        if (!use) return;
+        const saved = hosts.find((x) => x.id === host.id);
+        if (!saved) return;
+        await api.saveHost({ ...saved, auth: { kind: "keyFile", path } });
+        await reload();
+      });
+    },
   },
   empty,
 );
+const sessionSaver = new SessionSaver((tabs) => changePrefs((p) => (p.lastSession = tabs)));
 
 // ---- Araç paneli ----
 
@@ -294,6 +314,7 @@ function onWorkspaceChanged() {
   broadcastBtn.setAttribute("aria-pressed", String(workspace.broadcasting));
   splitRightBtn.disabled = splitDownBtn.disabled = !workspace.hasTab;
   files.setPane(workspace.activePane);
+  if (!locked) sessionSaver.changed(prefs, workspace.snapshot());
 }
 
 /** Kısayollar değişince ipuçları ve karşılama ekranı güncellenir. */
@@ -368,7 +389,7 @@ function hostRow(host: Host, live: number) {
       "button",
       {
         class: "host-main",
-        title: `${host.user}@${host.address}:${host.port}\n${L("Tıkla: yeni sekme. Ctrl+tık: sağa böl.", "Click: new tab. Ctrl+click: split right.")}`,
+        title: `${hostLabel(host, true)}\n${L("Tıkla: yeni sekme. Ctrl+tık: sağa böl.", "Click: new tab. Ctrl+click: split right.")}`,
         onclick: (e: MouseEvent) => {
           if (e.ctrlKey || e.metaKey) workspace.openSplit(target, "row");
           else workspace.openTab(target);
@@ -379,7 +400,7 @@ function hostRow(host: Host, live: number) {
         "span",
         { class: "host-text" },
         h("strong", {}, host.name),
-        h("small", {}, host.user ? `${host.user}@${host.address}` : host.address),
+        h("small", {}, hostLabel(host)),
         host.tags.length > 0 && h("span", { class: "tags" }, ...host.tags.map((t) => h("span", { class: "chip" }, t))),
       ),
       live > 0 && h("span", { class: "count live" }, String(live)),
@@ -561,6 +582,7 @@ function runAction(a: Action) {
     case "splitDown": return workspace.split("col");
     case "closePane": return void workspace.closePane();
     case "zoom": return workspace.toggleZoom();
+    case "paneToTab": return void (workspace.activePane && workspace.toTab(workspace.activePane));
     case "broadcast": return void workspace.toggleBroadcast();
     case "focusLeft": return workspace.move("left");
     case "focusRight": return workspace.move("right");
@@ -614,6 +636,7 @@ async function lockVault() {
   if (locked) return;
   // Önce ekranı kapat; arka uç yanıtı gecikse bile içerik görünmesin.
   locked = true;
+  sessionSaver.cancel();
   clearTimeout(idleTimer);
   files.discardEditor();
   closeModals();
@@ -631,59 +654,11 @@ async function lockVault() {
 }
 
 async function showLock() {
-  const { exists } = await api.vaultStatus();
-  const error = h("p", { class: "form-error", role: "alert" });
-  const pw = h("input", { type: "password", autocomplete: "off", required: true });
-  const again = h("input", { type: "password", autocomplete: "off", required: !exists });
-  const go = h("button", { class: "btn primary block", type: "submit" },
-    exists ? L("Kilidi aç", "Unlock") : L("Kasayı oluştur", "Create vault"));
-  // İlk açılışta dil seçilebilir; açık oturum varken yenileme panelleri siler.
-  const language = !workspace.hasSessions() && tunnels.activeCount() === 0 &&
-    h("div", { class: "lock-lang" }, segments<Lang>("Language", [["tr", "Türkçe"], ["en", "English"]], lang, (v) => {
-      saveLang(v);
-      location.reload();
-    }));
-  lockScreen.replaceChildren(
-    h(
-      "form",
-      {
-        class: "lock-card",
-        onsubmit: (e: Event) => {
-          e.preventDefault();
-          void busy(
-            go,
-            async () => {
-              if (!exists && pw.value !== again.value) throw L("Parolalar aynı değil", "The passwords do not match");
-              await (exists ? api.vaultUnlock(pw.value) : api.vaultCreate(pw.value));
-              pw.value = again.value = "";
-              await enter();
-            },
-            (m) => {
-              error.textContent = m;
-              pw.select();
-            },
-          );
-        },
-      },
-      logo(72),
-      h("h1", {}, exists ? L("Tekrar hoş geldin", "Welcome back") : L("Kasanı oluştur", "Create your vault")),
-      h(
-        "p",
-        { class: "muted" },
-        exists
-          ? L("Sunucularını görmek için ana parolanı gir.", "Enter your master password to see your hosts.")
-          : L("Sunucu listen bu parolayla şifrelenir. Parolayı unutursan kurtarma yolu yok.", "This password encrypts your host list. It cannot be recovered if you forget it."),
-      ),
-      field(L("Ana parola", "Master password"), pw, exists ? undefined : L("En az 10 karakter", "At least 10 characters")),
-      !exists && field(L("Ana parola (tekrar)", "Master password (again)"), again),
-      error,
-      go,
-      language,
-    ),
-  );
-  lockScreen.prepend(dragRegion(h("div", { class: "lock-bar" }, windowControls())));
+  await renderLock(lockScreen, {
+    canChangeLanguage: !workspace.hasSessions() && tunnels.activeCount() === 0,
+    enter,
+  });
   root.append(lockScreen);
-  pw.focus();
 }
 
 async function enter() {
@@ -697,11 +672,17 @@ async function enter() {
   lockScreen.remove();
   shell.inert = false;
   shell.classList.remove("hidden");
+  // Kilit açılırken sekmeler zaten açıksa (otomatik kilit) dokunma; yalnızca uygulama yeni açıldıysa.
+  if (prefs.restoreSession && !workspace.hasTab && prefs.lastSession.length) {
+    workspace.restore({ id: "", name: "", tabs: prefs.lastSession }, hosts);
+  }
   workspace.focus();
   void refreshBitwarden();
+  void weeklyUpdateCheck(prefs, VERSION, (now) => changePrefs((p) => (p.lastUpdateCheck = now)));
 }
 
 async function boot() {
+  logUiErrors();
   document.documentElement.lang = lang;
   applyUiTheme();
   await applyFrame();

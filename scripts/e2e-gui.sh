@@ -160,6 +160,13 @@ run "echo x >> '$work/yayin'"
 sleep 1
 check "yayın iki panele de yazar" "$(wc -l < "$work/yayin" | tr -d ' ')" "2"
 shot yayin
+key ctrl+shift+b
+# Paneli kendi sekmesine taşı: oturum kesilmemeli, yayın yalnızca bir panele gitmeli.
+key ctrl+shift+m
+sleep 1
+run "echo tasindi >> '$work/tasi'"
+check "yeni sekmeye taşınan panel çalışmaya devam eder" "$(cat "$work/tasi" 2>/dev/null)" "tasindi"
+shot sekmeye-tasi
 
 # Docker: varsa gerçek container'da kabuk
 if docker info >/dev/null 2>&1 && docker image inspect busybox >/dev/null 2>&1; then
@@ -178,5 +185,24 @@ if docker info >/dev/null 2>&1 && docker image inspect busybox >/dev/null 2>&1; 
 else
   echo "atla Docker testi (docker veya busybox imajı yok)"
 fi
+
+# Yeniden açılışta son sekmeler geri gelir (yerel terminaller).
+sleep 2 # sekme düzeni kasaya gecikmeli yazılır
+pkill -x halat || true; sleep 2
+dbus-run-session -- "$app" >>"$work/app.log" 2>&1 & pids+=($!)
+win=
+for _ in $(seq 60); do
+  win=$(xdotool search --onlyvisible --name '^Halat$' 2>/dev/null | head -n1 || true)
+  [[ -n $win ]] && break
+  sleep 0.5
+done
+[[ -n $win ]] || { echo "pencere yeniden açılmadı" >&2; exit 1; }
+sleep 3
+xdotool windowactivate --sync "$win"
+type_ "uctan-uca-parola"; key Return
+sleep 4
+run "echo geri-geldi > '$work/geri'"
+check "kapatıp açınca son sekmeler geri gelir" "$(cat "$work/geri" 2>/dev/null)" "geri-geldi"
+shot geri-yukleme
 
 echo "Arayüz testleri geçti."

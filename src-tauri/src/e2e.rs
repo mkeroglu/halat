@@ -735,3 +735,42 @@ async fn telnet_negotiates_window_size_and_echoes() {
     assert!(sent.windows(7).any(|w| w == b"admin\r\0"));
     assert_eq!(wait_closed(&mut events).await, "", "sunucu kapatınca oturum sessizce biter");
 }
+
+/// Sahte seri aygıt: pty'nin karşı ucu cihaz gibi davranır.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore]
+async fn serial_port_reads_and_writes() {
+    use portable_pty::{native_pty_system, PtySize};
+    use std::io::{Read, Write};
+    let lab = Lab::new();
+    let pair = native_pty_system().openpty(PtySize::default()).unwrap();
+    let device = pair.master.tty_name().unwrap().to_string_lossy().into_owned();
+    let mut device_out = pair.master.take_writer().unwrap();
+    let mut device_in = pair.master.try_clone_reader().unwrap();
+    let host: Host = serde_json::from_value(serde_json::json!({
+        "name": "konsol", "address": device, "port": 0, "user": "", "auth": {"kind": "password"},
+        "protocol": "serial", "baud": 115200
+    }))
+    .unwrap();
+    let (ui, mut events, out) = lab.ui();
+    let (id, rx) = lab.app.sessions.open(&ui);
+    crate::serial::open(lab.app.sessions.clone(), id, &host, rx, ui).unwrap();
+    wait_connected(&mut events).await;
+    device_out.write_all(b"Switch> ").unwrap();
+    wait_output(&out, "Switch> ").await;
+    lab.app.sessions.send(id, Cmd::Data(b"show ver\r".to_vec()));
+    let got = tokio::task::spawn_blocking(move || {
+        let mut all = vec![];
+        let mut b = [0u8; 64];
+        while !String::from_utf8_lossy(&all).contains("show ver") {
+            let n = device_in.read(&mut b).unwrap();
+            all.extend_from_slice(&b[..n]);
+        }
+        String::from_utf8_lossy(&all).into_owned()
+    });
+    let got = tokio::time::timeout(Duration::from_secs(10), got).await.expect("cihaza veri gitmedi").unwrap();
+    assert!(got.contains("show ver"));
+    lab.app.sessions.send(id, Cmd::Close);
+    assert_eq!(wait_closed(&mut events).await, "");
+    drop(pair.slave);
+}

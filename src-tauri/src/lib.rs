@@ -592,9 +592,12 @@ fn diagnostics(app: AppState) -> String {
     out.join("\n")
 }
 
+/// Günlük klasörünü dosya yöneticisinde açar. Yol arayüzden gelmez; yalnızca bu klasör açılabilir.
 #[tauri::command]
-fn diag_folder() -> Option<PathBuf> {
-    diag::path().and_then(|p| p.parent()).map(|p| p.to_owned())
+fn diag_open_folder(handle: AppHandle) -> Result<()> {
+    use tauri_plugin_opener::OpenerExt;
+    let dir = diag::path().and_then(|p| p.parent()).ok_or_else(not_found)?;
+    handle.opener().open_path(dir.to_string_lossy(), None::<&str>).map_err(|e| Error::msg(e.to_string()))
 }
 
 #[tauri::command]
@@ -881,7 +884,7 @@ pub fn run() {
             serial_ports,
             diag_log,
             diagnostics,
-            diag_folder,
+            diag_open_folder,
             stats_start,
             stats_stop,
             record_start,

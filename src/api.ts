@@ -23,6 +23,29 @@ export interface Host {
   startup: string;
   keepaliveSecs: number | null;
   overrides: Overrides | null;
+  /** Eski kayıtlarda yok: ssh sayılır. */
+  protocol?: Protocol;
+  /** Seri port hızı */
+  baud?: number;
+  /** ssh -A: sunucu, anahtarların için agent'a erişebilir. */
+  forwardAgent?: boolean;
+  /** Boş: genel ayar, "direct": vekilsiz */
+  proxy?: string;
+}
+
+export type Protocol = "ssh" | "telnet" | "serial";
+export const protocolOf = (h: Pick<Host, "protocol">): Protocol => h.protocol ?? "ssh";
+
+/** Listelerde görünen kısa adres: kullanıcı@adres, telnet://adres, COM3 · 9600 */
+export function hostLabel(x: Pick<Host, "protocol" | "user" | "address" | "port" | "baud">, withPort = false): string {
+  switch (protocolOf(x)) {
+    case "telnet":
+      return `telnet://${x.address}${x.port !== 23 || withPort ? `:${x.port}` : ""}`;
+    case "serial":
+      return `${x.address} · ${x.baud || 9600}`;
+    default:
+      return `${x.user ? `${x.user}@` : ""}${x.address}${withPort ? `:${x.port}` : ""}`;
+  }
 }
 
 export interface Tunnel {
@@ -96,11 +119,13 @@ export interface Settings {
   ocPath: string;
   logDir: string;
   dockerPath: string;
+  /** socks5://sunucu:port veya http://sunucu:port; boşsa doğrudan */
+  proxy: string;
 }
 
 export interface AgentStatus {
   endpoint: { path: string; source: "custom" | "bitwarden" | "system" } | null;
-  keys: { comment: string; algorithm: string; fingerprint: string }[];
+  keys: { public: string; comment: string; algorithm: string; fingerprint: string }[];
   error: string | null;
 }
 
@@ -188,6 +213,16 @@ export const api = {
   cancelTransfer: (job: number) => invoke<void>("transfer_cancel", { job }),
   pickFolder: () => invoke<string | null>("pick_folder"),
   pickFiles: () => invoke<string[]>("pick_files"),
+  pickSave: (name: string) => invoke<string | null>("pick_save", { name }),
+  keyGenerate: (path: string, comment: string, passphrase: string) =>
+    invoke<{ path: string; public: string }>("key_generate", { path, comment, passphrase }),
+  keyReadPublic: (path: string) => invoke<string>("key_read_public", { path }),
+  /** true: eklendi, false: zaten vardı */
+  keyInstall: (id: number, publicKey: string) => invoke<boolean>("key_install", { id, public: publicKey }),
+  serialPorts: () => invoke<string[]>("serial_ports"),
+  diagLog: (level: "error" | "warn" | "info", message: string) => invoke<void>("diag_log", { level, message }),
+  diagnostics: () => invoke<string>("diagnostics"),
+  diagOpenFolder: () => invoke<void>("diag_open_folder"),
 
   startStats: (id: number, on: (s: Stats) => void) =>
     invoke<void>("stats_start", { id, out: channel(on) }),
