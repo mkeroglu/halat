@@ -28,7 +28,9 @@ cleanup() {
 trap cleanup EXIT
 
 Xvfb $DISPLAY -screen 0 1280x800x24 >/dev/null 2>&1 & pids+=($!)
-sleep 1
+# Yük altında sanal ekranın açılması bir saniyeden uzun sürebilir.
+for _ in $(seq 50); do xdpyinfo >/dev/null 2>&1 && break; sleep 0.2; done
+xdpyinfo >/dev/null 2>&1 || { echo "sanal ekran açılmadı" >&2; exit 1; }
 openbox >/dev/null 2>&1 & pids+=($!)
 dbus-run-session -- "$app" >"$work/app.log" 2>&1 & pids+=($!)
 

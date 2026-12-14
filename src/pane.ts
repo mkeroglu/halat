@@ -344,7 +344,11 @@ export class Pane {
 
   async copy(clear: boolean, silent = false) {
     const text = this.term.getSelection();
-    if (!text) return;
+    if (!text) {
+      // Kopyala kısayolu sessizce hiçbir şey yapmasın; kullanıcı neden kopyalanmadığını bilsin.
+      if (!silent) toast(L("Kopyalanacak seçili metin yok. Önce fareyle metni seç.", "Nothing is selected. Select text with the mouse first."));
+      return;
+    }
     try {
       await writeText(text);
       if (clear) this.term.clearSelection();
